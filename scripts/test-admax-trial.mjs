@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {handle} from './admax-worker-trial.mjs';
 import {readFile} from 'node:fs/promises';
-import vm from 'node:vm';
+import {testLoader} from './test-admax-loader.mjs';
 const start='2026-12-01T00:00:00Z',end='2026-12-15T00:00:00Z',now=Date.parse(start);
 const env={ADMAX_ENABLED:'true',ADMAX_START_UTC:start,ADMAX_END_UTC:end};
 const req={url:'https://ads.runnersrings.com/frame/sp01',method:'GET',cf:{country:'JP'},headers:new Headers({'sec-fetch-dest':'iframe','sec-fetch-site':'same-site'})};
@@ -28,5 +28,4 @@ for(const [name,r,e,t,ok] of [
  if(ok){const csp=res.headers.get('content-security-policy');assert.match(csp,/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox/);assert.equal(csp.includes('allow-same-origin'),false);}
  console.log('PASS',name);
 }
-vm.runInNewContext(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'),{});
-console.log('PASS disabled loader');
+testLoader(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'));
