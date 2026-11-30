@@ -13,7 +13,7 @@
   frame.style.cssText = 'display:block;border:0;width:320px;height:50px';
   frame.loading = 'lazy';
   frame.title = 'Advertisement';
-  frame.referrerPolicy = 'no-referrer';
+  frame.referrerPolicy = 'origin';
   frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
   // Unsupported provider integration: trial only, subject to browser popup restrictions.
   // Never grant allow-same-origin or top-navigation. Activation is separate.
