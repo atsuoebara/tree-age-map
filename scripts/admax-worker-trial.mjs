@@ -1,8 +1,8 @@
 // Trial candidate only. No deployment or activation authorized by this file.
 const blank='<!doctype html><meta charset="utf-8"><title></title>';
 const tag=`<!-- admax -->
-<div class="admax-ads" data-admax-id="6edf7818eb700084b1326c82dcacbe12" style="display:inline-block;"></div>
-<script type="text/javascript">(admaxads = window.admaxads || []).push({admax_id: "6edf7818eb700084b1326c82dcacbe12",type: "banner"});</script>
+<div class="admax-ads" data-admax-id="668fd351e5a0071e2ce3c1fe6b83bf23" style="display:inline-block;"></div>
+<script type="text/javascript">(admaxads = window.admaxads || []).push({admax_id: "668fd351e5a0071e2ce3c1fe6b83bf23",type: "banner"});</script>
 <script type="text/javascript" charset="utf-8" src="https://adm.shinobi.jp/st/t.js" async></script>
 <!-- admax -->`;
 const common={
