@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {handle} from './admax-worker-trial.mjs';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+const start='2026-12-01T00:00:00Z',end='2026-12-15T00:00:00Z',now=Date.parse(start);
+const env={ADMAX_ENABLED:'true',ADMAX_START_UTC:start,ADMAX_END_UTC:end};
+const req={url:'https://ads.runnersrings.com/frame/sp01',method:'GET',cf:{country:'JP'},headers:new Headers({'sec-fetch-dest':'iframe','sec-fetch-site':'same-site'})};
+for(const [name,r,e,t,ok] of [
+ ['JP',req,env,now,true],
+ ['off',req,{},now,false],
+ ['early',req,env,now-1,false],
+ ['expired',req,env,Date.parse(end),false],
+ ['too long',req,{...env,ADMAX_END_UTC:'2026-12-16T00:00:00Z'},now,false],
+ ['invalid dates',req,{...env,ADMAX_END_UTC:'bad'},now,false],
+ ...['DE','GB','US','T1','XX'].map(country=>[country,{...req,cf:{country}},env,now,false]),
+ ['unknown', {...req,cf:undefined},env,now,false],
+ ['query',{...req,url:req.url+'?x=1'},env,now,false],
+ ['http',{...req,url:req.url.replace('https:','http:')},env,now,false],
+ ['host',{...req,url:'https://other.example/frame/sp01'},env,now,false],
+ ['direct',{...req,headers:new Headers()},env,now,false],
+ ['post',{...req,method:'POST'},env,now,false],
+ ['cross-site',{...req,headers:new Headers({'sec-fetch-dest':'iframe','sec-fetch-site':'cross-site'})},env,now,false]
+]){
+ const res=handle(r,e,t),body=await res.text();
+ assert.equal(body.includes('https://adm.shinobi.jp/st/t.js'),ok,name);
+ assert.equal(body.includes('6edf7818eb700084b1326c82dcacbe12'),ok,name);
+ assert.match(res.headers.get('cache-control'),/no-store/);
+ if(ok){const csp=res.headers.get('content-security-policy');assert.match(csp,/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox/);assert.equal(csp.includes('allow-same-origin'),false);}
+ console.log('PASS',name);
+}
+vm.runInNewContext(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'),{});
+console.log('PASS disabled loader');
