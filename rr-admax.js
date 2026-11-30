@@ -1,7 +1,7 @@
 /* Runner's Rings: central advertising gate. No network requests while disabled. */
 (()=>{
   'use strict';
-  const enabled = false; // independent audit and deployment approval required
+  const enabled = true; // approved trial; Worker independently enforces Japan-only and expiry
   if (!enabled || window.self !== window.top || !document.body) return;
   if (document.querySelector('.rr-admax-slot')) return;
   const wrap = document.createElement('div');
