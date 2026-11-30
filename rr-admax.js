@@ -14,8 +14,9 @@
   frame.loading = 'lazy';
   frame.title = 'Advertisement';
   frame.referrerPolicy = 'no-referrer';
-  frame.setAttribute('sandbox','allow-scripts');
-  // Popup capabilities require provider approval and a separate activation change.
+  frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+  // Unsupported provider integration: trial only, subject to browser popup restrictions.
+  // Never grant allow-same-origin or top-navigation. Activation is separate.
   document.body.appendChild(wrap);
   // Do not load an undersized frame or crop a real ad.
   if (wrap.getBoundingClientRect().width < 320) { wrap.remove(); return; }
