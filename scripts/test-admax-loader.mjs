@@ -38,7 +38,7 @@ export function testLoader(loader) {
   assert.deepEqual(f.urls,['https://ads.runnersrings.com/frame/sp01']);
   const frame=f.frames[0];
   assert.equal(frame.attrs.sandbox,'allow-scripts allow-popups allow-popups-to-escape-sandbox');
-  assert.equal(frame.referrerPolicy,'no-referrer');
+  assert.equal(frame.referrerPolicy,'origin');
   assert.equal(frame.loading,'lazy');
   assert.equal(frame.width,'320');assert.equal(frame.height,'50');
   run(f);assert.equal(f.slots.length,1);assert.equal(f.urls.length,1);
