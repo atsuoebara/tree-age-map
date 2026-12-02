@@ -8,7 +8,7 @@ export function testLoader(loader) {
   const source=enabled=>loader.replace(flag,'const enabled = '+enabled+';');
   vm.runInNewContext(source(false),{});
   console.log('PASS disabled loader (no globals)');
-  function fixture(width=320,embedded=false) {
+  function fixture(width=320,embedded=false,ua='iPhone') {
     const frames=[], slots=[], urls=[];
     const body={appendChild(node){slots.push(node);}};
     const document={
@@ -26,7 +26,7 @@ export function testLoader(loader) {
         return node;
       }
     };
-    const window={self:{}};window.top=embedded?{}:window.self;
+    const window={self:{},navigator:{userAgent:ua}};window.top=embedded?{}:window.self;
     return {document,window,frames,slots,urls};
   }
   const run=(f,code=source(true))=>vm.runInNewContext(code,{document:f.document,window:f.window});
@@ -35,7 +35,7 @@ export function testLoader(loader) {
   assert.equal(f.slots.length,1);
   assert.equal(f.frames.length,1);
   assert.equal(f.slots[0].children[0],f.frames[0]);
-  assert.deepEqual(f.urls,['https://ads.runnersrings.com/frame/sp01']);
+  assert.deepEqual(f.urls,['https://ads.runnersrings.com/frame/auto01']);
   const frame=f.frames[0];
   assert.equal(frame.attrs.sandbox,'allow-scripts allow-popups allow-popups-to-escape-sandbox');
   assert.equal(frame.referrerPolicy,'origin');
@@ -43,6 +43,16 @@ export function testLoader(loader) {
   assert.equal(frame.width,'320');assert.equal(frame.height,'50');
   run(f);assert.equal(f.slots.length,1);assert.equal(f.urls.length,1);
   console.log('PASS enabled loader placement, isolation and duplicate guard');
+  const desktop=fixture(728,false,'Windows NT 10.0');
+  run(desktop);
+  assert.equal(desktop.frames[0].width,'728');
+  assert.equal(desktop.frames[0].height,'90');
+  assert.deepEqual(desktop.urls,['https://ads.runnersrings.com/frame/auto01']);
+  const narrowPC=fixture(727,false,'Windows NT 10.0');run(narrowPC);
+  assert.equal(narrowPC.urls.length,0);
+  const android=fixture(360,false,'Android 14 Mobile');run(android);
+  assert.equal(android.frames[0].width,'320');
+  console.log('PASS desktop and mobile sizing, narrow desktop guard');
   const narrow=fixture(319);run(narrow);assert.equal(narrow.slots.length,0);assert.equal(narrow.urls.length,0);
   const embedded=fixture(320,true);run(embedded);assert.equal(embedded.frames.length,0);assert.equal(embedded.urls.length,0);
   const missing=fixture();missing.document.body=null;run(missing);assert.equal(missing.urls.length,0);

@@ -1,8 +1,9 @@
 // Trial candidate only. No deployment or activation authorized by this file.
 const blank='<!doctype html><meta charset="utf-8"><title></title>';
 const tag=`<!-- admax -->
-<div class="admax-ads" data-admax-id="668fd351e5a0071e2ce3c1fe6b83bf23" style="display:inline-block;"></div>
-<script type="text/javascript">(admaxads = window.admaxads || []).push({admax_id: "668fd351e5a0071e2ce3c1fe6b83bf23",type: "banner"});</script>
+<div class="admax-switch" data-admax-id="23c2aba925e8a3fe755be202461e9b2a" style="display:inline-block;"></div>
+<script type="text/javascript">
+(admaxads = window.admaxads || []).push({admax_id: "23c2aba925e8a3fe755be202461e9b2a",type: "switch"});</script>
 <script type="text/javascript" charset="utf-8" src="https://adm.shinobi.jp/st/t.js" async></script>
 <!-- admax -->`;
 const common={
@@ -22,10 +23,10 @@ export function handle(request,env={},now=Date.now()){
  const active=env.ADMAX_ENABLED==='true' && Number.isFinite(start) && Number.isFinite(end) &&
    end>start && end-start<=14*86400000 && now>=start && now<end;
  const allowed=active && u.protocol==='https:' && u.host==='ads.runnersrings.com' &&
-   u.pathname==='/frame/sp01' && !u.search && request.method==='GET' &&
+   u.pathname==='/frame/auto01' && !u.search && request.method==='GET' &&
    request.cf?.country==='JP' && request.headers.get('sec-fetch-dest')==='iframe' &&
    request.headers.get('sec-fetch-site')==='same-site';
- const body=allowed?'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;width:320px;height:50px;overflow:hidden}</style>'+tag:blank;
+ const body=allowed?'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden}</style>'+tag:blank;
  return new Response(body,{headers:{...common,'referrer-policy':allowed?'origin':'no-referrer','content-security-policy':allowed?trial:closed}});
 }
 
