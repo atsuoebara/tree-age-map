@@ -23,30 +23,64 @@
 <div id="adslot"></div>
 
 <script>
-(function () {
-  // Review-only candidate. A public client-side token is NOT access control.
-  // Do not enable without independently verified server-side access and JP gates.
+(async function () {
+  // Review-only candidate. A permit does not isolate same-origin third-party code.
+  // The disabled switch stays false until a separately audited activation candidate.
   var EXP_ENABLED = false;
-  var EXP_TOKEN = '';
-  var EXP_END = Date.parse('SET_AT_DEPLOY');
-  var ADMAX_ID = '668fd351e5a0071e2ce3c1fe6b83bf23'; // RunnerRings_SP02
+  var ADMAX_ID = '668fd351e5a0071e2ce3c1fe6b83bf23';
+  var PERMIT = 'https://ads.runnersrings.com/experiment/sp02/permit';
 
-  if (!EXP_ENABLED || !EXP_TOKEN || !Number.isFinite(EXP_END)) return;
-  var q = new URLSearchParams(location.search);
-  if (q.get('k') !== EXP_TOKEN) return;
-  if (!(Date.now() < EXP_END)) return;
-
-  history.replaceState(null, '', location.pathname);
+  // Credential in fragment only: never sent with the initial HTTP request.
+  // Strip query and fragment before any external request, including on refusal.
+  var fragment = location.hash;
+  var hadQuery = Boolean(location.search);
+  try { history.replaceState(null, '', location.pathname); }
+  catch (_) { return; }
+  if (!EXP_ENABLED || hadQuery || location.origin !== 'https://runnersrings.com' ||
+      location.pathname !== '/admax-exp1.html' || window.top !== window.self) return;
+  var match = /^#k=([a-f0-9]{64})$/.exec(fragment);
+  fragment = '';
+  if (!match) return;
+  var token = match[1];
+  match = null;
+  var controller = new AbortController();
+  var live = true;
+  function leave() { live = false; controller.abort(); }
+  window.addEventListener('pagehide', leave, { once: true });
+  var timer = setTimeout(function () { controller.abort(); }, 8000);
+  var allowed = false;
+  try {
+    var response = await fetch(PERMIT, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: token }),
+      signal: controller.signal
+    });
+    if (response.status !== 200 ||
+        !(response.headers.get('content-type') || '').startsWith('application/json')) return;
+    var data = await response.json();
+    allowed = Boolean(data && Object.keys(data).length === 1 && data.allowed === true);
+  } catch (_) { return; }
+  finally {
+    token = '';
+    clearTimeout(timer);
+    window.removeEventListener('pagehide', leave);
+  }
+  if (!allowed || !live || controller.signal.aborted || document.visibilityState !== 'visible') return;
 
   var slot = document.getElementById('adslot');
+  if (!slot || slot.children.length !== 0) return;
   var d = document.createElement('div');
   d.className = 'admax-ads';
   d.setAttribute('data-admax-id', ADMAX_ID);
   d.style.display = 'inline-block';
   slot.appendChild(d);
-
   (window.admaxads = window.admaxads || []).push({ admax_id: ADMAX_ID, type: 'banner' });
-
   var s = document.createElement('script');
   s.type = 'text/javascript';
   s.charset = 'utf-8';
