@@ -25,6 +25,7 @@ for(const [name,r,e,t,ok] of [
  assert.equal(body.includes('https://adm.shinobi.jp/st/t.js'),ok,name);
  assert.equal(body.includes('668fd351e5a0071e2ce3c1fe6b83bf23'),ok,name);
  assert.match(res.headers.get('cache-control'),/no-store/);
+ assert.equal(res.headers.get('referrer-policy'),ok?'origin':'no-referrer',name);
  if(ok){const csp=res.headers.get('content-security-policy');assert.match(csp,/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox/);assert.equal(csp.includes('allow-same-origin'),false);}
  console.log('PASS',name);
 }
