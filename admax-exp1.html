@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="origin">
+<title>広告配信の実験ページ | Runner's Rings</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; line-height: 1.7; color: #222; }
+  #adslot { margin: 24px auto; width: 320px; min-height: 50px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>広告配信の実験ページ</h1>
+<p>このページは、Runner's Rings（ランニングの記録を地図に重ね、年輪のように
+積み重ねを残すWebサービス）の広告配信テスト専用ページです。通常のご利用には
+関係ありません。</p>
+<p>Runner's Rings は、走った道の記録を重ねて表示することで、ランニングの
+継続を可視化する無料のサービスです。このページでは、広告枠の配信確認だけを
+行っています。</p>
+
+<div id="adslot"></div>
+
+<script>
+(async function () {
+  // Activation candidate only. A permit does not isolate same-origin third-party code.
+  // Server gate must remain disabled until separately verified deployment and test window.
+  var EXP_ENABLED = true;
+  var ADMAX_ID = '668fd351e5a0071e2ce3c1fe6b83bf23';
+  var PERMIT = 'https://ads.runnersrings.com/experiment/sp02/permit';
+
+  // Credential in fragment only: never sent with the initial HTTP request.
+  // Strip query and fragment before any external request, including on refusal.
+  var fragment = location.hash;
+  var hadQuery = Boolean(location.search);
+  try { history.replaceState(null, '', location.pathname); }
+  catch (_) { return; }
+  if (!EXP_ENABLED || hadQuery || location.origin !== 'https://runnersrings.com' ||
+      location.pathname !== '/admax-exp1.html' || window.top !== window.self) return;
+  var match = /^#k=([a-f0-9]{64})$/.exec(fragment);
+  fragment = '';
+  if (!match) return;
+  var token = match[1];
+  match = null;
+  var controller = new AbortController();
+  var live = true;
+  function leave() { live = false; controller.abort(); }
+  window.addEventListener('pagehide', leave, { once: true });
+  var timer = setTimeout(function () { controller.abort(); }, 8000);
+  var allowed = false;
+  try {
+    var response = await fetch(PERMIT, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: token }),
+      signal: controller.signal
+    });
+    if (response.status !== 200 ||
+        !(response.headers.get('content-type') || '').startsWith('application/json')) return;
+    var data = await response.json();
+    allowed = Boolean(data && Object.keys(data).length === 1 && data.allowed === true);
+  } catch (_) { return; }
+  finally {
+    token = '';
+    clearTimeout(timer);
+    window.removeEventListener('pagehide', leave);
+  }
+  if (!allowed || !live || controller.signal.aborted || document.visibilityState !== 'visible') return;
+
+  var slot = document.getElementById('adslot');
+  if (!slot || slot.children.length !== 0) return;
+  var d = document.createElement('div');
+  d.className = 'admax-ads';
+  d.setAttribute('data-admax-id', ADMAX_ID);
+  d.style.display = 'inline-block';
+  slot.appendChild(d);
+  (window.admaxads = window.admaxads || []).push({ admax_id: ADMAX_ID, type: 'banner' });
+  var s = document.createElement('script');
+  s.type = 'text/javascript';
+  s.charset = 'utf-8';
+  s.src = 'https://adm.shinobi.jp/st/t.js';
+  s.async = true;
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
