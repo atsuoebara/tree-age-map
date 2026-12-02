@@ -26,7 +26,7 @@ export function handle(request,env={},now=Date.now()){
    request.cf?.country==='JP' && request.headers.get('sec-fetch-dest')==='iframe' &&
    request.headers.get('sec-fetch-site')==='same-site';
  const body=allowed?'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;width:320px;height:50px;overflow:hidden}</style>'+tag:blank;
- return new Response(body,{headers:{...common,'content-security-policy':allowed?trial:closed}});
+ return new Response(body,{headers:{...common,'referrer-policy':allowed?'origin':'no-referrer','content-security-policy':allowed?trial:closed}});
 }
 
 // Review-only permit endpoint. No production activation authorized.
