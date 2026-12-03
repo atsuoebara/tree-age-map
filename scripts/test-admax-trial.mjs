@@ -30,4 +30,4 @@ for(const [name,r,e,t,ok] of [
  if(ok){assert.match(body,/class="admax-switch"/);assert.match(body,/type: "switch"/);assert.match(body,/width:100%;height:100%/);const csp=res.headers.get('content-security-policy');assert.match(csp,/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox/);assert.equal(csp.includes('allow-same-origin'),false);}
  console.log('PASS',name);
 }
-testLoader(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'));
+await testLoader(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'));
