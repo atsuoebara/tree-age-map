@@ -24,6 +24,9 @@ const apply = process.argv.includes('--apply');
 for (const file of files) {
   const old = await readFile(file,'utf8');
   if ((old.match(/<\/body\s*>/gi)||[]).length!==1) throw new Error('Unexpected markup: '+file);
+  // Any other reference form (variant tag, stray mention) is a hard error:
+  // exact-string counting alone once let a stale tag slip through.
+  if (count(old,'rr-admax.js') !== count(old,tag) + count(old,legacyTag)) throw new Error('Unexpected rr-admax.js reference: '+file);
   const total = count(old,tag) + count(old,legacyTag);
   if (total > 1) throw new Error('Duplicate loader tags: '+file);
   if (count(old,legacyTag) === 1) {
@@ -36,6 +39,7 @@ for (const file of files) {
 }
 for (const file of excluded) {
   const old = await readFile(file,'utf8');
+  if (count(old,'rr-admax.js') !== count(old,tag) + count(old,legacyTag)) throw new Error('Unexpected rr-admax.js reference: '+file);
   if (count(old,tag) + count(old,legacyTag) === 0) continue;
   if (!apply) throw new Error('Loader tag on excluded page: '+file);
   await writeFile(file,old.replace(tag+'\n','').replace(tag,'').replace(legacyTag+'\n','').replace(legacyTag,''),'utf8');

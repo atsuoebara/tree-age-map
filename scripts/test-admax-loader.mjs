@@ -113,8 +113,8 @@ export async function testLoader(loader) {
     };
   };
   function directFixture({ width = 320, ua = 'iPhone',
-    local = { 'runners-rings-language': 'ja' },
-    session = { 'runner-rings-splash-shown': '1' },
+    local = { 'runners-rings-language': 'ja', 'RunnerRingsMapViewMode': 'rings', 'RunnerRingsImportIntroSeen': '1', 'RunnerRingsMapPrivacySeen': '1' },
+    session = { 'runner-rings-splash-shown': '1', 'rr-language-return-monthly': '{}' },
     cookie = '_ga=GA1.1.1; _ga_CX6V4G2ML5=GS1.1.1',
     cachesList = ['rr-static-2026.12.03.01'],
     idb = idbStub() } = {}) {

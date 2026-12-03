@@ -74,11 +74,13 @@
     'RunnerRingsLayersEnabled',
     'RunnerRingsCommunityPhotosVisible',
     'RunnerRingsLastCountry',
-    'rr-language-return-monthly',
+    'RunnerRingsMapViewMode',
+    'RunnerRingsImportIntroSeen',
+    'RunnerRingsMapPrivacySeen',
     'rr-public-overview-v1'
   ]);
   const ALLOWED_LOCAL_PREFIX = ['rr-public-ranking-v1:', 'rr-public-today-v1:'];
-  const ALLOWED_SESSION_EXACT = new Set(['runner-rings-splash-shown']);
+  const ALLOWED_SESSION_EXACT = new Set(['runner-rings-splash-shown', 'rr-language-return-monthly']);
   // Google Analytics (G-CX6V4G2ML5) cookies: analytics identifiers only,
   // never credentials or run data.
   const ALLOWED_COOKIE_EXACT = new Set(['_ga', '_gid']);
