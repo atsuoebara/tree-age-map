@@ -1,5 +1,5 @@
 /* Runner's Rings: central advertising gate (common loader).
-   Loader version: admax-20261203-01 (must match scripts/prepare-admax-pages.mjs
+   Loader version: admax-20261203-02 (must match scripts/prepare-admax-pages.mjs
    and scripts/generate-journal.mjs).
 
    Modes (exactly one; change only via a reviewed change plus a version bump):
@@ -24,9 +24,11 @@
    Its protection is scope limitation, not isolation. */
 (() => {
   'use strict';
-  const MODE = 'OFF';
-  const DIRECT_START = 0;
-  const DIRECT_END = 0;
+  const MODE = 'DIRECT';
+  // Activation window (JST): [2026-12-04 00:00, 2026-12-18 00:00).
+  // Ads stop automatically at DIRECT_END; extending needs a new change.
+  const DIRECT_START = 1796310000000;
+  const DIRECT_END = 1797519600000;
   if (MODE === 'OFF') return;
   if (window.self !== window.top || !document.body) return;
   if (document.querySelector('.rr-admax-slot')) return;
@@ -62,6 +64,9 @@
     return;
   }
   if (MODE !== 'DIRECT') return;
+  // The top page is out of DIRECT scope: it is where visitors sign in and
+  // import run data in-page. Its loader tag remains for the other modes.
+  if (location.pathname === '/' || location.pathname === '/index.html') return;
 
   // ---- DIRECT mode ----
   const ADMAX_ID = '23c2aba925e8a3fe755be202461e9b2a';
@@ -195,13 +200,26 @@
       if (!(await environmentClean())) { wrap.remove(); return; }
       // Watcher: if sensitive data appears while this page stays open
       // (sign-in completes, a run file is imported, ...), remove the slot.
-      // Removing the slot stops the rendered creative; code that already
-      // ran cannot be unloaded, which is the documented residual risk.
-      const timer = setInterval(async () => {
+      // A 'storage' event fires in every OTHER open tab the moment another
+      // tab writes (e.g. signs in there), so cross-tab changes are caught
+      // almost immediately; the 3 s poll covers changes in this tab.
+      // Residual risk, accepted explicitly: between another tab's write
+      // and this tab's event handling there is a sub-second race, and
+      // removing the slot stops the rendered creative but cannot unload
+      // provider code that already ran in this page.
+      let timer = 0;
+      const teardown = () => {
+        clearInterval(timer);
+        if (typeof window.removeEventListener === 'function') window.removeEventListener('storage', recheck);
+        wrap.remove();
+      };
+      const recheck = async () => {
         let clean = false;
         try { clean = inWindow() && (await environmentClean()); } catch { clean = false; }
-        if (!clean) { clearInterval(timer); wrap.remove(); }
-      }, 3000);
+        if (!clean) teardown();
+      };
+      timer = setInterval(recheck, 3000);
+      if (typeof window.addEventListener === 'function') window.addEventListener('storage', recheck);
     } catch { /* Fail closed on any gate error. */ }
   })();
 })();
