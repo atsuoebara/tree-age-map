@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const page=await readFile(new URL('../admax-verify-auto01.html',import.meta.url),'utf8');
+const worker=await readFile(new URL('./admax-worker-trial.mjs',import.meta.url),'utf8');
+assert.match(page, /const ENABLE_DIRECT_TAG = false;/);
+assert.match(page, /<template id="admax-auto01-issued-tag">/);
+assert.match(page, /<\/template>/);
+assert.match(page, /noindex, nofollow/);
+assert.equal((page.match(/https:\/\/adm\.shinobi\.jp\/st\/t\.js/g)||[]).length,1);
+assert.equal((page.match(/23c2aba925e8a3fe755be202461e9b2a/g)||[]).length,2);
+assert.match(page, /type: "switch"/);
+assert.match(worker, /type: "switch"/);
+assert.doesNotMatch(page, /rr-admax\.js/);
+assert.doesNotMatch(page, /supabase|localStorage|sessionStorage|fetch\(|serviceWorker|document\.cookie/i);
+console.log('PASS dormant AUTO01 verification candidate: no active ads, data or loader');
