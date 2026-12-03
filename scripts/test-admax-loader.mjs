@@ -112,13 +112,13 @@ export async function testLoader(loader) {
       }
     };
   };
-  function directFixture({ width = 320, ua = 'iPhone',
+  function directFixture({ width = 320, ua = 'iPhone', pathname = '/today.html',
     local = { 'runners-rings-language': 'ja', 'RunnerRingsMapViewMode': 'rings', 'RunnerRingsImportIntroSeen': '1', 'RunnerRingsMapPrivacySeen': '1' },
     session = { 'runner-rings-splash-shown': '1', 'rr-language-return-monthly': '{}' },
     cookie = '_ga=GA1.1.1; _ga_CX6V4G2ML5=GS1.1.1',
-    cachesList = ['rr-static-2026.12.03.01'],
+    cachesList = ['rr-static-2026.12.03.03'],
     idb = idbStub() } = {}) {
-    const slots = [], scripts = [], timers = [];
+    const slots = [], scripts = [], timers = [], listeners = {};
     const body = { appendChild(node) { slots.push(node); } };
     const document = {
       body, cookie,
@@ -134,16 +134,18 @@ export async function testLoader(loader) {
         return node;
       }
     };
-    const window = { self: {}, navigator: { userAgent: ua } };
+    const window = { self: {}, navigator: { userAgent: ua },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      removeEventListener(type) { delete listeners[type]; } };
     window.top = window.self;
-    const sandbox = { document, window,
+    const sandbox = { document, window, location: { pathname },
       localStorage: storageStub(local), sessionStorage: storageStub(session),
       caches: cachesList === null ? undefined : { keys: async () => cachesList },
       indexedDB: idb,
       setInterval: fn => { timers.push(fn); return timers.length; },
       clearInterval: () => {},
       Date: { now: () => NOW } };
-    return { sandbox, slots, scripts, timers, localMap: sandbox.localStorage._map };
+    return { sandbox, slots, scripts, timers, listeners, localMap: sandbox.localStorage._map };
   }
   const runDirect = async (fx, code) => { vm.runInNewContext(code, fx.sandbox); await flush(); };
   const directCode = variant('DIRECT', START, END);
@@ -201,11 +203,29 @@ export async function testLoader(loader) {
   assert.equal(dup.slots.length, 1, 'duplicate guard');
   console.log('PASS DIRECT duplicate guard');
 
+  await blocked('top page (/)', directFixture({ pathname: '/' }));
+  await blocked('top page (/index.html)', directFixture({ pathname: '/index.html' }));
+  console.log('PASS DIRECT top page excluded');
+
+  const crossTab = directFixture();
+  await runDirect(crossTab, directCode);
+  assert.equal(crossTab.slots.length, 1);
+  assert.equal(typeof crossTab.listeners.storage, 'function', 'storage listener registered');
+  crossTab.localMap.set('sb-fhwvntpzwyenendhcgbw-auth-token', 'x');
+  await crossTab.listeners.storage();
+  await flush();
+  assert.equal(crossTab.slots.length, 0, 'storage event removes the slot (cross-tab sign-in)');
+  console.log('PASS DIRECT storage event removes the slot on cross-tab change');
+
   // ---------- Shipped configuration ----------
+  // Activation build: MODE=DIRECT with the approved window
+  // [2026-12-03 00:00 JST, 2026-12-17 00:00 JST). The fixture clock
+  // (2026-12-10) sits inside the window, so a clean environment loads.
   const shipped = directFixture();
   await runDirect(shipped, loader);
-  assert.equal(shipped.slots.length, configuredMode === 'DIRECT' ? 1 : 0);
-  assert.ok(loader.includes('const DIRECT_START = 0;') && loader.includes('const DIRECT_END = 0;'),
-    'shipped DIRECT window is unset (DIRECT cannot load until the activation change)');
-  console.log('PASS actual configured loader (MODE=' + configuredMode + ', window unset)');
+  assert.equal(configuredMode, 'DIRECT', 'activation build ships DIRECT');
+  assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment inside the window');
+  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 1797433200000;'),
+    'shipped DIRECT window is the approved 2026-12-03..2026-12-17 JST window');
+  console.log('PASS actual configured loader (MODE=' + configuredMode + ', approved window)');
 }
