@@ -25,7 +25,7 @@ The activation gates above were written for the isolated-frame design. They are 
 
 ## Activation (prepared 2026-12-03, pending owner approval and device checks)
 
-- The common loader shipped in OFF mode with PR #375 (merged 2026-12-03, production byte-verified). The activation change sets `MODE = 'DIRECT'` and the window **[2026-12-04 00:00 JST, 2026-12-18 00:00 JST)**; delivery stops automatically at the end of the window.
+- The common loader shipped in OFF mode with PR #375 (merged 2026-12-03, production byte-verified). The activation change sets `MODE = 'DIRECT'` and the window **[2026-12-03 00:00 JST, 2026-12-17 00:00 JST)**; delivery stops automatically at the end of the window.
 - The top page (`/`, `/index.html`) is excluded from DIRECT inside the loader: it is where visitors sign in and import run data in-page. Its loader tag remains for the other modes.
 - Cross-tab residual risk, stated explicitly: if a visitor signs in in another tab while an ad is shown in this tab, a `storage` event triggers an immediate re-check and slot removal in this tab, and the 3 s watcher poll is the backstop. A sub-second race between the other tab's write and this tab's event handling remains, and provider code that already ran cannot be unloaded. This residual is accepted by the owner as part of the activation decision.
 - Japan-only cannot be enforced client-side in DIRECT mode; delivery relies on the provider's own region targeting.

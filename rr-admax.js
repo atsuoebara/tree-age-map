@@ -1,5 +1,5 @@
 /* Runner's Rings: central advertising gate (common loader).
-   Loader version: admax-20261203-02 (must match scripts/prepare-admax-pages.mjs
+   Loader version: admax-20261203-03 (must match scripts/prepare-admax-pages.mjs
    and scripts/generate-journal.mjs).
 
    Modes (exactly one; change only via a reviewed change plus a version bump):
@@ -25,10 +25,10 @@
 (() => {
   'use strict';
   const MODE = 'DIRECT';
-  // Activation window (JST): [2026-12-04 00:00, 2026-12-18 00:00).
+  // Activation window (JST): [2026-12-03 00:00, 2026-12-17 00:00), 14 days.
   // Ads stop automatically at DIRECT_END; extending needs a new change.
-  const DIRECT_START = 1796310000000;
-  const DIRECT_END = 1797519600000;
+  const DIRECT_START = 1796223600000;
+  const DIRECT_END = 1797433200000;
   if (MODE === 'OFF') return;
   if (window.self !== window.top || !document.body) return;
   if (document.querySelector('.rr-admax-slot')) return;

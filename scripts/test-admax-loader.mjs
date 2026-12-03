@@ -116,7 +116,7 @@ export async function testLoader(loader) {
     local = { 'runners-rings-language': 'ja', 'RunnerRingsMapViewMode': 'rings', 'RunnerRingsImportIntroSeen': '1', 'RunnerRingsMapPrivacySeen': '1' },
     session = { 'runner-rings-splash-shown': '1', 'rr-language-return-monthly': '{}' },
     cookie = '_ga=GA1.1.1; _ga_CX6V4G2ML5=GS1.1.1',
-    cachesList = ['rr-static-2026.12.03.02'],
+    cachesList = ['rr-static-2026.12.03.03'],
     idb = idbStub() } = {}) {
     const slots = [], scripts = [], timers = [], listeners = {};
     const body = { appendChild(node) { slots.push(node); } };
@@ -219,13 +219,13 @@ export async function testLoader(loader) {
 
   // ---------- Shipped configuration ----------
   // Activation build: MODE=DIRECT with the approved window
-  // [2026-12-04 00:00 JST, 2026-12-18 00:00 JST). The fixture clock
+  // [2026-12-03 00:00 JST, 2026-12-17 00:00 JST). The fixture clock
   // (2026-12-10) sits inside the window, so a clean environment loads.
   const shipped = directFixture();
   await runDirect(shipped, loader);
   assert.equal(configuredMode, 'DIRECT', 'activation build ships DIRECT');
   assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment inside the window');
-  assert.ok(loader.includes('const DIRECT_START = 1796310000000;') && loader.includes('const DIRECT_END = 1797519600000;'),
-    'shipped DIRECT window is the approved 2026-12-04..2026-12-18 JST window');
+  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 1797433200000;'),
+    'shipped DIRECT window is the approved 2026-12-03..2026-12-17 JST window');
   console.log('PASS actual configured loader (MODE=' + configuredMode + ', approved window)');
 }
