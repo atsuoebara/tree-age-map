@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://adm.shinobi.jp; style-src 'unsafe-inline'; img-src https: data:; connect-src https:; frame-src https:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>AdMax AUTO01 設置確認候補 | Runner's Rings</title>
+<style>
+body{font:16px/1.7 system-ui,sans-serif;margin:24px auto;max-width:760px;padding:0 16px;color:#222}
+.ad-note{padding:12px;background:#f4f4f4;border:1px solid #ddd}
+.ad-slot{margin:24px auto;min-height:90px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>広告設置確認ページ（監査用候補）</h1>
+<p>Runner's Rings の PC/SP 広告切替タグの動作を確認するための専用ページです。ログイン機能・GPSデータの取得・認証処理はありません。</p>
+<p class="ad-note">現在、このページでは広告タグの読み込みを無効にしています。表示や収益計測は発生しません。公開・有効化は独立監査と別途承認が必要です。</p>
+<div class="ad-slot" id="admax-verification-slot" aria-label="広告確認領域"></div>
+</main>
+<!-- AUTO01 issued asynchronous switch tag, retained verbatim as candidate only. -->
+<template id="admax-auto01-issued-tag">
+<!-- admax -->
+<div class="admax-switch" data-admax-id="23c2aba925e8a3fe755be202461e9b2a" style="display:inline-block;"></div>
+<script type="text/javascript">
+(admaxads = window.admaxads || []).push({admax_id: "23c2aba925e8a3fe755be202461e9b2a",type: "switch"});</script>
+<script type="text/javascript" charset="utf-8" src="https://adm.shinobi.jp/st/t.js" async></script>
+<!-- admax -->
+</template>
+<script>
+(function(){
+  'use strict';
+  // FAIL CLOSED. Never turn this on without a separate, risk-reviewed plan.
+  // A client flag cannot prevent another party from manually running tag code.
+  const ENABLE_DIRECT_TAG = false;
+  if (!ENABLE_DIRECT_TAG) return;
+  // The candidate intentionally has no activation path: a future PR must
+  // separately implement and independently audit an approved test strategy.
+})();
+</script>
+</body>
+</html>
