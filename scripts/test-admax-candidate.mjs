@@ -13,4 +13,4 @@ for(const [label,patch,ok] of [
  assert.match(response.headers.get('content-security-policy'),/frame-ancestors https:\/\/runnersrings\.com/);
  console.log('PASS',label);
 }
-testLoader(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'));
+await testLoader(await readFile(new URL('../rr-admax.js',import.meta.url),'utf8'));

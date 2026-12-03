@@ -12,3 +12,13 @@ Scope supersedes the Journal-only proposal. One bottom-of-page slot on index and
 
 ## Implementation status
 Preparation only. No advertising endpoint, provider script, live region lookup, or page injection is enabled. Confirm provider compatibility and hosting before activation.
+
+## Update 2026-12-03: direct placement supersedes the frame-only gate
+
+The activation gates above were written for the isolated-frame design. They are superseded as follows by the owner's decision of 2026-12-03:
+
+- An ads.txt account mismatch (the Ninja DIRECT id of a different account) was found and fixed (PR #374). After the fix, the issued AUTO01 switch tag rendered a real advertisement for the first time when placed directly on a gated verification page (2026-12-03 19:13 JST), while the production frame route still rendered nothing minutes later on the same device and slot. The frame route is therefore treated as not production-viable; the provider also supports only direct placement.
+- The owner approved moving to safety-conditioned direct placement (design "B") under audit conditions C1-C8 / M1-M9: a common loader with exclusive OFF/IFRAME/DIRECT modes; DIRECT loads only while the environment holds no sensitive data (allowlisted storage keys, cookies, caches and IndexedDB contents; fail closed; checked before/after injection and watched while the page stays open); DIRECT is bounded by a loader date window; the English pages and the in-page data-creation tool page (gps-art) are out of scope; a versioned loader URL makes the central OFF switch effective without cache delay.
+- DIRECT does not provide frame-equivalent isolation. Its protection is scope limitation, and the residual risk (provider code runs on the main origin for visitors whose environment passes the gate) is accepted explicitly by the owner, with a privacy disclosure published together with activation.
+- Japan-only cannot be enforced client-side in DIRECT mode; delivery relies on the provider's own targeting. This replaces the server-side region gate above for DIRECT only.
+- Rollout is staged: the common loader ships in OFF mode first (no visible change), then a separate activation change sets the DIRECT window and mode after independent audit and the owner's approval, followed by a real-device check.

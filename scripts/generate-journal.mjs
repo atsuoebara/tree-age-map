@@ -216,7 +216,7 @@ function articlePage(post) {
   })();
   </script>
   <script defer src="/rr-ondevice-translate.js"></script>
-  <script defer src="/rr-admax.js"></script>
+  <script defer src="/rr-admax.js?v=admax-20261203-01"></script>
 </body>
 </html>\n`;
 }
