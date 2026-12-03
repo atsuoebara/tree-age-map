@@ -36,21 +36,28 @@ body{font:16px/1.7 system-ui,sans-serif;margin:24px auto;max-width:760px;padding
   const END = 1796914800000;
   const HASH = 'a17349a497c2e4c47536b6b403d554dee05a7617206cabe7e40bec30ac110e70';
   const inWindow = () => Date.now() >= START && Date.now() < END;
-  function clean() {
+  function cleanStorage() {
     try {
       return localStorage.length === 0 && sessionStorage.length === 0 &&
         document.cookie.trim() === '';
     } catch { return false; }
   }
+  async function clean() {
+    try {
+      if (!cleanStorage() || typeof indexedDB.databases !== 'function') return false;
+      const databases = await indexedDB.databases();
+      return Array.isArray(databases) && databases.length === 0 && cleanStorage();
+    } catch { return false; }
+  }
   try {
     const fragment = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
-    if (location.hash || location.search || !fragment.startsWith('#k=') || !inWindow() || !clean()) return;
+    if (location.hash || location.search || !fragment.startsWith('#k=') || !inWindow() || !(await clean()) || !inWindow()) return;
     const key = decodeURIComponent(fragment.slice(3));
     if (!key) return;
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
     const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
-    if (hex !== HASH || !inWindow() || !clean()) return;
+    if (hex !== HASH || !inWindow() || !(await clean()) || !inWindow()) return;
     const template = document.getElementById('admax-auto01-issued-tag');
     const slot = document.getElementById('admax-verification-slot');
     const note = document.querySelector('.ad-note');
