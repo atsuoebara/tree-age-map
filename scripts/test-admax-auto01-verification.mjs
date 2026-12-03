@@ -8,7 +8,7 @@ assert.ok(worker.includes(tag.trim()),'issued tag must match worker verbatim');
 assert.match(page,/noindex, nofollow/);
 assert.doesNotMatch(page,/rr-admax\.js/);
 const gate=page.match(/<script>\n(\(async function\(\)\{[\s\S]*?)\n<\/script>/)[1];
-const start=1796310000000,end=1796914800000;
+const start=1796223600000,end=1796914800000;
 const hash='a17349a497c2e4c47536b6b403d554dee05a7617206cabe7e40bec30ac110e70';
 async function run({fragment='#k=test',now=start,local=0,session=0,cookie='',valid=true,broken=false,query='',historyError=false,afterDigest=false,dbs=[],dbMissing=false,dbError=false,dbMalformed=false,dbAfterDigest=false,expireDuringDb=false,storageDuringDb=false}={}) {
   const appended=[];
