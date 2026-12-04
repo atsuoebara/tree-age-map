@@ -25,6 +25,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>使い方 | Runner's Rings</title>
   <style>
+    main section[id], #howtoContentsTitle { scroll-margin-top: 90px; }
+    .howtoContents { padding: 18px; margin: 24px 0; border: 1px solid #507386; border-radius: 16px; background: #102337; }
+    .howtoContents ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; padding: 0; list-style: none; }
+    .howtoContents a { display: flex; align-items: center; min-height: 44px; padding: 10px 12px; border: 1px solid #507386; border-radius: 10px; color: #fff; font-weight: 700; }
+
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -302,6 +307,28 @@
       Runner's Ringsをはじめるところから、ランニングデータの取り込み、地図の見方、過去データの追加まで順番に案内します。
     </p>
 
+    <nav class="howtoContents" aria-labelledby="howtoContentsTitle">
+      <h2 id="howtoContentsTitle">何ができる？</h2>
+      <ul><li><a href="#map">走った道はどんな地図になる？</a></li><li><a href="#history">自分の走った履歴はどこ？</a></li><li><a href="#today">今日はどこで、どれくらい走られた？</a></li><li><a href="#ranking">私は世界で何位？</a></li><li><a href="#atlas">走った街をどれくらい巡った？</a></li><li><a href="#video">走ってきた年月を、木や動画で見たい</a></li><li><a href="#register">自分の記録で始めるには？</a></li></ul><h3>もっと探す</h3><ul><li><a href="#import">ウォッチやファイルから取り込みたい</a></li><li><a href="#install">スマホのホーム画面から開きたい</a></li><li><a href="#extras">楽しむ・練習する</a></li><li><a href="#help">設定・困ったとき</a></li></ul></nav>
+
+    <section id="history">
+      <h2>自分の走った履歴はどこ？</h2>
+      <p>ログイン後、「ラン追加」の近くにある「カレンダーで探す」を押すと、日付から自分のランを探せます。「ランニング記録」では「カレンダー」と「従来の一覧」を切り替えられます。</p>
+      <p><a href="./index.html">ランリングを開く</a></p>
+      <p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p>
+    </section>
+
+<section id="today"><h2>今日はどこで、どれくらい走られた？</h2><p>Rings Todayでは、日付を選んでみんなの走行距離や走られた地域の集計を見られます。個人名や走行ルートは公開されません。</p><p><a href="./today.html">みんなの集計を見る</a></p><p>自分の今日のランを画像にするなら「MY TODAY」。ログイン後に、画像を保存・共有できます。</p><p><a href="./my-today.html">自分の今日のランを画像にする</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p></section>
+
+    <section id="ranking">
+      <h2>私は世界で何位？</h2>
+      <p>Rings Rankingで、DISTANCE（走行距離）やEXPLORE（走った地域の広がり）の順位を見られます。月間・年間を切り替えられます。表示名や距離などの公開範囲は、ランキングの表示設定であとから変更できます。</p>
+      <p><a href="./ranking.html">ランキングを開く</a></p>
+      <p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p>
+    </section>
+
+<section id="atlas"><h2>走った街をどれくらい巡った？</h2><p>Rings Atlasでは、自分が走った国・都道府県・市町村の記録を見られます。自分の記録を見るにはログインが必要です。</p><p><a href="./rings-atlas.html">Rings Atlasを開く</a></p><p>地域のランキングに参加したいときはTerritoryへ。獲得した制覇カードはトップで確認できます。</p><p><a href="./territory.html">Rings Territoryを開く</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p></section><section id="video"><h2>走ってきた年月を、木や動画で見たい</h2><p>ログインすると、My Rings Treeで走った年月を木で振り返れます。トップでは今月の年輪、1年前の今日、年輪の節も見られます。</p><p><a href="./tree.html">My Rings Treeを開く</a></p><p>タイムラプスでは走った道の積み重ねを動画で振り返れます。</p><p><a href="./timelapse.html">タイムラプスの案内を開く</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p></section><section id="extras"><h2>楽しむ・練習する</h2><p><a href="./gps-art.html">走る道を絵にする候補ルートを作る（GPSアートβ）</a></p><p>ルート生成にはログインが必要です。作品の保存・投稿・公開は準備中です。</p><p><a href="./ring-tools.html">ペースやラップを計算する（Ring Tools）</a></p><p>レースペース、400mラップ、インターバル、高速レペティションを計算できます。ログイン不要です。</p><p>地図上の写真は、ログイン後にトップの「みんなの写真」から見られます。</p><p><a href="./journal.html">ランニングの記事を読む</a></p><p><a href="./rings-people.html">ランナーのインタビューを読む</a></p><p><a href="./team.html">チームを見る</a></p><p><a href="./partners.html">協賛について見る</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p></section>
+
     <section>
       <h2>1. Runner's Ringsをはじめる</h2>
       <p>
@@ -315,7 +342,7 @@
       </p>
     </section>
 
-    <section>
+    <section id="register">
       <h2>2. 新規登録する</h2>
       <p>
         はじめて利用する場合は、メールアドレスとパスワードを入力して新規登録します。
@@ -327,14 +354,14 @@
       >
       <p>パスワードは6文字以上で設定してください。</p>
       <p>
-        新規登録後、Supabase Authから確認メールが届きます。メール内の「Confirm email address」をタップすると登録が完了します。
+        新規登録後に届く確認メールで「登録を完了する / Confirm email」をタップしてください。
       </p>
       <p>
         登録が完了したら、Runner's Ringsに戻ってログインします。
-      </p>
+      </p><p>ログインできたら、トップの「＋ ランを追加」から最初の記録を取り込みます。</p><p><a href="./index.html#authCard">登録・ログイン画面を開く</a></p><p><a href="#import">取り込み方法を見る</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p>
     </section>
 
-    <section>
+    <section id="import">
       <h2>3. ランニングデータを取り込む</h2>
       <p>
         Runner's Ringsでは、使っているウォッチのメーカーではなく、データの取り込み方法から選べます。
@@ -518,7 +545,7 @@
       </p>
     </section>
 
-    <section>
+    <section id="map">
       <h2>4. 地図を見る</h2>
       <p>
         走ったルートやエリアが、Runner's Ringsの地図に表示されます。
@@ -536,10 +563,10 @@
       </p>
       <p>
         取り込んだ記録を1件ずつ確認するときは、ログイン後に「🏃 ランニング記録（件数）」を開きます。「クラウドに保存したラン」の一覧が表示されます。地図に戻るには「← 地図に戻る」を押してください。
-      </p>
+      </p><p><a href="./sample.html">登録なしでサンプル地図を見る</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p>
     </section>
 
-    <section>
+    <section id="install">
       <h2>5. ホーム画面に追加する</h2>
 
       <h3>iPhone</h3>
@@ -631,7 +658,7 @@
       </p>
     </section>
 
-    <section>
+    <section id="help">
       <h2>9. 困ったとき</h2>
       <h3>パスワードを忘れた場合</h3>
       <p>
@@ -648,7 +675,7 @@
       </p>
       <p>
         それでも解決しない場合は、お問い合わせページからご連絡ください。
-      </p>
+      </p><p>アプリ内の表示名はトップのアカウント設定から変更できます。ランキングとTerritoryに共通の公開表示名は、ランキングの表示設定から変更できます。</p><p><a href="./ranking.html#rankingSettings">ランキングの公開設定を確認</a></p><p><a href="./faq.html">よくある質問を見る</a></p><p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p>
     </section>
 
     <div class="buttonArea">
@@ -694,6 +721,65 @@
     // without reloading the page or losing the current reading position.
 
     const translations = {
+      "走った道はどんな地図になる？": "What will my running map look like?",
+      "自分の走った履歴はどこ？": "Where can I see my running history?",
+      "今日はどこで、どれくらい走られた？": "Where and how far did people run today?",
+      "私は世界で何位？": "Where do I rank in the world?",
+      "走った街をどれくらい巡った？": "How many towns have I run through?",
+      "走ってきた年月を、木や動画で見たい": "Can I see my running years as a tree or video?",
+      "自分の記録で始めるには？": "How do I start with my own runs?",
+      "もっと探す": "More ways to use Runner’s Rings",
+      "ウォッチやファイルから取り込みたい": "How do I import from a watch or file?",
+      "スマホのホーム画面から開きたい": "How do I add it to my home screen?",
+      "楽しむ・練習する": "Explore and train",
+      "設定・困ったとき": "Settings and help",
+      "Rings Todayでは、日付を選んでみんなの走行距離や走られた地域の集計を見られます。個人名や走行ルートは公開されません。": "Choose a date in Rings Today to see totals and regions visited. Individual names and routes are private.",
+      "みんなの集計を見る": "Open Rings Today",
+      "自分の今日のランを画像にするなら「MY TODAY」。ログイン後に、画像を保存・共有できます。": "Use MY TODAY to make an image from your own runs. Sign in to save or share it.",
+      "自分の今日のランを画像にする": "Open MY TODAY",
+      "使い方一覧へ戻る": "Back to the guide index",
+      "Rings Atlasでは、自分が走った国・都道府県・市町村の記録を見られます。自分の記録を見るにはログインが必要です。": "Rings Atlas shows the countries, prefectures and municipalities where you’ve run. Sign in to see your own records.",
+      "Rings Atlasを開く": "Open Rings Atlas",
+      "地域のランキングに参加したいときはTerritoryへ。獲得した制覇カードはトップで確認できます。": "Use Territory to join regional competition. See the conquest cards you’ve earned on the home page.",
+      "Rings Territoryを開く": "Open Rings Territory",
+      "ログインすると、My Rings Treeで走った年月を木で振り返れます。トップでは今月の年輪、1年前の今日、年輪の節も見られます。": "Sign in to revisit your running years with My Rings Tree. The home page also shows this month’s rings, runs from a year ago and milestones.",
+      "My Rings Treeを開く": "Open My Rings Tree",
+      "タイムラプスでは走った道の積み重ねを動画で振り返れます。": "Timelapse lets you look back at how your routes built up over time.",
+      "タイムラプスの案内を開く": "Open the Timelapse guide",
+      "走る道を絵にする候補ルートを作る（GPSアートβ）": "Generate a candidate route with GPS Art beta",
+      "ルート生成にはログインが必要です。作品の保存・投稿・公開は準備中です。": "Sign in to generate a route. Saving, submitting and publishing artwork are in development.",
+      "ペースやラップを計算する（Ring Tools）": "Calculate pace and splits with Ring Tools",
+      "レースペース、400mラップ、インターバル、高速レペティションを計算できます。ログイン不要です。": "Calculate race pace, 400 m splits, intervals and repetitions without signing in.",
+      "地図上の写真は、ログイン後にトップの「みんなの写真」から見られます。": "After signing in, open Community photos on the home page to view photos on the map.",
+      "ランニングの記事を読む": "Read Rings Journal",
+      "ランナーのインタビューを読む": "Read Rings People",
+      "チームを見る": "Browse teams",
+      "協賛について見る": "Explore sponsorship",
+      "ログインできたら、トップの「＋ ランを追加」から最初の記録を取り込みます。": "Once signed in, use Add Run on the home page to import your first run.",
+      "登録・ログイン画面を開く": "Open sign-up and login",
+      "取り込み方法を見る": "See import options",
+      "登録なしでサンプル地図を見る": "Try the sample map without an account",
+      "アプリ内の表示名はトップのアカウント設定から変更できます。ランキングとTerritoryに共通の公開表示名は、ランキングの表示設定から変更できます。": "Change your in-app name in Account Settings on the home page. Change the shared public name for Ranking and Territory in the Ranking display settings.",
+      "ランキングの公開設定を確認": "Review ranking visibility settings",
+      "よくある質問を見る": "Read the FAQ",
+      "何ができる？": "What can I do?",
+      "初めて使う。どこから始める？": "New here? How do I start?",
+      "自分の走った履歴はどこ？": "Where can I see my running history?",
+      "今日走った人を見てみたい": "Who ran today?",
+      "私は世界で何位？": "Where do I rank in the world?",
+      "走った道を地図に重ねたい": "How do I see my runs on the map?",
+      "ウォッチやファイルからランを取り込みたい": "How do I import runs from a watch or file?",
+      "今月のランを動画で振り返りたい": "How do I make a video of my runs this month?",
+      "スマホのホーム画面から開きたい": "How do I add it to my home screen?",
+      "困ったときはどうする？": "What if I need help?",
+      "ログイン後、「ラン追加」の近くにある「カレンダーで探す」を押すと、日付から自分のランを探せます。「ランニング記録」では「カレンダー」と「従来の一覧」を切り替えられます。": "After signing in, select “Find by calendar” near the import controls to find your runs by date. In your run records, you can switch between Calendar and Original list.",
+      "ランリングを開く": "Open Runner’s Rings",
+      "使い方一覧へ戻る": "Back to the guide index",
+      "Rings Todayを開く": "Open Rings Today",
+      "Rings Rankingで、DISTANCE（走行距離）やEXPLORE（走った地域の広がり）の順位を見られます。月間・年間を切り替えられます。表示名や距離などの公開範囲は、ランキングの表示設定であとから変更できます。": "In Rings Ranking, see standings for DISTANCE and EXPLORE, and switch between monthly and annual views. You can change what you share, such as your display name or distance, in the display settings.",
+      "ランキングを開く": "Open Rings Ranking",
+      "タイムラプスで、走った道が少しずつ地図に重なる様子を動画で振り返れます。": "Use Timelapse to watch your routes build up on the map as a video.",
+      "タイムラプスの案内を開く": "Open the Timelapse guide",
       "Runner's Rings 使い方": "How to Use Runner's Rings",
       "Runner's Ringsをはじめるところから、ランニングデータの取り込み、地図の見方、過去データの追加まで順番に案内します。": "This guide walks you through getting started, importing running data, reading your map, and adding past activities.",
       "1. Runner's Ringsをはじめる": "1. Get started with Runner's Rings",
@@ -703,7 +789,7 @@
       "2. 新規登録する": "2. Create an account",
       "はじめて利用する場合は、メールアドレスとパスワードを入力して新規登録します。": "If this is your first visit, enter your email address and a password to create an account.",
       "パスワードは6文字以上で設定してください。": "Your password must be at least six characters long.",
-      "新規登録後、Supabase Authから確認メールが届きます。メール内の「Confirm email address」をタップすると登録が完了します。": "After signing up, you will receive a confirmation email from Supabase Auth. Tap “Confirm email address” in the email to complete registration.",
+      "新規登録後に届く確認メールで「登録を完了する / Confirm email」をタップしてください。": "After signing up, tap “Confirm email” in the confirmation email.",
       "登録が完了したら、Runner's Ringsに戻ってログインします。": "When registration is complete, return to Runner's Rings and log in.",
 
       "3. ランニングデータを取り込む": "3. Import running data",
