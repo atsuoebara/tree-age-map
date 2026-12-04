@@ -2649,7 +2649,8 @@
 #rrSignupRanking button{background:none;border:0;text-decoration:underline;cursor:pointer}
 .authHeroAction.secondary{border-color:#718096;background:#17283d;color:#fff}
 #authHero .authHeroGuide{background:#a7e8ff;color:#132235;border-color:#a7e8ff}
-#cloudRunsButton{scroll-margin-top:110px}
+#rrRunEntryActions{order:2;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#rrCalendarTopButton{min-height:44px;padding:8px 12px;border:2px solid #77e5a8;border-radius:999px;background:#194638;color:#e5ffed;font:inherit;font-weight:800;cursor:pointer;scroll-margin-top:110px}
 .authHeroDataNote{margin-top:13px;font-size:12px;color:#91a0b3}
 
 /* =====================================
@@ -3916,9 +3917,10 @@ html:not([lang="en"]) [data-art-lang="en"],html[lang="en"] [data-art-lang="ja"]{
   </details>
 </details>
 
-<label id="addRunButton" for="gpxInput">
-  ＋ ランを追加
-</label>
+<div id="rrRunEntryActions">
+  <label id="addRunButton" for="gpxInput">＋ ランを追加</label>
+  <button id="rrCalendarTopButton" type="button"><span data-art-lang="ja">📅 カレンダー</span><span data-art-lang="en">📅 Calendar</span></button>
+</div>
 <div id="rrRunManageActions" aria-label="保存したランを管理">
   <button id="savedRunsButton" type="button">端末保存 0</button>
   <button id="cloudRunsButton" type="button">🏃 ランニング記録 0</button>
@@ -13976,12 +13978,14 @@ supabaseClient.auth.onAuthStateChange((_event,session)=>{
   rrCalGrid.replaceChildren();rrCalRecords.replaceChildren();
  }
 });
-document.getElementById('runCalendarQuickButton').onclick=()=>{
+function openRunCalendar(){
  if(!currentUser?.id){setStatus('ログイン後にランニング記録を確認できます');return}
  if(!cloudRunsPanel.classList.contains('open'))cloudRunsButton.click();
  rrCalSetMode('calendar');
  cloudRunsPanel.scrollIntoView({behavior:'smooth',block:'start'});
-};
+}
+document.getElementById('runCalendarQuickButton').addEventListener('click',openRunCalendar);
+document.getElementById('rrCalendarTopButton').addEventListener('click',openRunCalendar);
 
 /* =====================================
    クラウド一覧描画
@@ -29622,8 +29626,8 @@ if (savedAvatarPath) {
 
     await start();
 
-    if (location.hash === '#cloudRunsButton') {
-      cloudRunsButton.scrollIntoView({block:'start'});
+    if (location.hash === '#rrCalendarTopButton') {
+      document.getElementById('rrCalendarTopButton').scrollIntoView({block:'start'});
     }
 
     // Restore the authenticated monthly review after a language-triggered reload.
