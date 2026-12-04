@@ -2649,7 +2649,7 @@
 #rrSignupRanking button{background:none;border:0;text-decoration:underline;cursor:pointer}
 .authHeroAction.secondary{border-color:#718096;background:#17283d;color:#fff}
 #authHero .authHeroGuide{background:#a7e8ff;color:#132235;border-color:#a7e8ff}
-#runCalendarQuickButton{scroll-margin-top:110px}
+#cloudRunsButton{scroll-margin-top:110px}
 .authHeroDataNote{margin-top:13px;font-size:12px;color:#91a0b3}
 
 /* =====================================
@@ -29622,8 +29622,8 @@ if (savedAvatarPath) {
 
     await start();
 
-    if (location.hash === '#runCalendarQuickButton') {
-      document.getElementById('runCalendarQuickButton').scrollIntoView({block:'start'});
+    if (location.hash === '#cloudRunsButton') {
+      cloudRunsButton.scrollIntoView({block:'start'});
     }
 
     // Restore the authenticated monthly review after a language-triggered reload.
