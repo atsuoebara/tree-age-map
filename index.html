@@ -2638,6 +2638,15 @@
 }
 .authHeroActions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .authHeroAction{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 16px;border:1px solid #ff2bd6;border-radius:999px;background:#ff2bd6;color:#fff;text-decoration:none;font-size:13px;font-weight:850}
+#authHero .authHeroSignup,#authCard #signupButton{background:#ffe34d;color:#172033;border:2px solid #ffe34d;font-size:17px;font-weight:850;min-height:48px}
+#authCard #loginButton{background:#17283d;color:#fff;border:1px solid #718096}
+#authCard[data-auth-mode="signup"] :is(#emailInput,#passwordInput){border:2px solid #ffe34d}
+#authCard[data-auth-mode="signup"] :is(#emailInput,#passwordInput):focus-visible{outline:2px solid #fff;outline-offset:2px}
+#authCard{scroll-margin-top:90px}
+#authCard[data-auth-mode="login"] :is(.signupHelp,.rrP0Label,#signupNickname,.rrP0Help){display:none}
+#rrSignupRanking{margin:8px 0;line-height:1.6}
+#rrSignupRanking a,#rrSignupRanking button{color:#b5eaff;font:inherit}
+#rrSignupRanking button{background:none;border:0;text-decoration:underline;cursor:pointer}
 .authHeroAction.secondary{border-color:#718096;background:#17283d;color:#fff}
 .authHeroDataNote{margin-top:13px;font-size:12px;color:#91a0b3}
 
@@ -3461,9 +3470,10 @@ html:not([lang="en"]) [data-art-lang="en"],html[lang="en"] [data-art-lang="ja"]{
       </p>
 
       <div class="authHeroActions" aria-label="Runner's Ringsを試す">
-        <a class="authHeroAction primary" href="./sample.html">登録なしでサンプルを見る</a>
+        <a class="authHeroAction authHeroSignup" href="#authCard" data-auth-entry="signup"><span data-art-lang="ja">① 新規登録</span><span data-art-lang="en">① Sign up</span></a>
+        <a class="authHeroAction secondary" href="#authCard" data-auth-entry="login"><span data-art-lang="ja">ログイン</span><span data-art-lang="en">Log in</span></a>
+        <a class="authHeroAction secondary" href="./sample.html">登録なしでサンプルを見る</a>
         <a class="authHeroAction secondary" href="./timelapse.html">🎬 月間振り返り動画とは？</a>
-        <a class="authHeroAction secondary" href="#authCard">ログイン・新規登録</a>
       </div>
 
       <p class="authHeroText authHeroDataNote">
@@ -3473,15 +3483,11 @@ html:not([lang="en"]) [data-art-lang="en"],html[lang="en"] [data-art-lang="ja"]{
 
     <details id="authQuickLogin" class="authQuickLogin">
       <summary><span data-art-lang="ja">🔐 ログイン・新規登録はこちら</span><span data-art-lang="en">🔐 Log in or sign up here</span></summary>
-    <div id="authCard">
+    <div id="authCard" data-auth-mode="signup">
 
       <h2>Runner's Ringsをはじめる</h2>
 
-      <p>
-        ログインすると、
-あなたのランニングマップを表示します。<br>
-        初めて利用する場合は、メールアドレスとパスワード（6文字以上）を入力してから「新規登録」を押してください。
-      </p>
+      <p class="signupHelp"><span data-art-lang="ja">① メールアドレスとパスワード（6文字以上）を入力して新規登録<br>② 届いた確認メールで登録を完了</span><span data-art-lang="en">① Enter your email and a password (at least 6 characters) to sign up<br>② Open the confirmation email to complete registration</span></p>
 
       <input
         id="emailInput"
@@ -3495,29 +3501,16 @@ html:not([lang="en"]) [data-art-lang="en"],html[lang="en"] [data-art-lang="ja"]{
         id="passwordInput"
         class="authInput"
         type="password"
-        autocomplete="current-password"
+        autocomplete="new-password"
         placeholder="パスワード"
       >
 <label for="signupNickname" class="rrP0Label">ニックネーム（任意）</label><input id="signupNickname" class="authInput" type="text" maxlength="60" autocomplete="nickname" placeholder="あとから変更できます"><p class="rrP0Help">アプリ内の名前です。ランキング・写真の公開名とは別です。</p><div class="signupHelp">
-  <div>パスワードは6文字以上で設定してください。</div>
-  <div>新規登録後、Supabase Authから確認メールが届きます。</div>
-  <div>メール内の「Confirm email address」をタップすると登録が完了します。</div>
+  <span data-art-lang="ja">メール内の「登録を完了する / Confirm email」をタップしてください。</span><span data-art-lang="en">Tap “登録を完了する / Confirm email” in the confirmation email.</span>
 </div>
       <div id="authButtons">
 
-        <button
-          id="loginButton"
-          class="authButton"
-        >
-          ログイン
-        </button>
-
-        <button
-          id="signupButton"
-          class="authButton"
-        >
-          新規登録
-        </button>
+        <button id="signupButton" class="authButton" type="button"><span data-art-lang="ja">① 新規登録</span><span data-art-lang="en">① Sign up</span></button>
+        <button id="loginButton" class="authButton" type="button">ログイン</button>
 
       </div>
 
@@ -3800,7 +3793,11 @@ html:not([lang="en"]) [data-art-lang="en"],html[lang="en"] [data-art-lang="ja"]{
 
   <div id="accountProfileText">
     <div id="accountDisplayName">マイアカウント</div><div id="rrSignedIn">● ログイン中</div>
-    <div id="accountEmail"></div><div id="rrP0Notice" role="status" aria-live="polite" hidden></div><div id="rrP0Prompt" hidden>ニックネームは後から設定できます。 <button id="rrP0Setup" type="button">設定する</button><button id="rrP0Dismiss" type="button" aria-label="案内を閉じる">×</button></div>
+    <div id="accountEmail"></div><div id="rrP0Notice" role="status" aria-live="polite" hidden></div><div id="rrSignupRanking" hidden>
+      <span data-art-lang="ja">ランキングの公開範囲はあとから変更できます。</span><span data-art-lang="en">You can change what appears in the rankings later.</span>
+      <a href="./ranking.html#rankingSettings"><span data-art-lang="ja">公開設定を確認</span><span data-art-lang="en">Review visibility settings</span></a>
+      <button id="rrSignupRankingLater" type="button"><span data-art-lang="ja">あとで</span><span data-art-lang="en">Later</span></button>
+    </div><div id="rrP0Prompt" hidden>ニックネームは後から設定できます。 <button id="rrP0Setup" type="button">設定する</button><button id="rrP0Dismiss" type="button" aria-label="案内を閉じる">×</button></div>
   </div>
 </div>
 
@@ -5454,8 +5451,10 @@ function rrP0Render(user){
  const name=String(user?.user_metadata?.display_name||'').trim(),notice=document.getElementById('rrP0Notice'),prompt=document.getElementById('rrP0Prompt');
  let mark=null;try{mark=JSON.parse(sessionStorage.getItem(RR_P0_NOTICE)||'null');sessionStorage.removeItem(RR_P0_NOTICE);}catch(e){}
  const pendingSignup=rrP0ConsumePendingSignup(user);
- if(pendingSignup || (user?.id&&mark?.id===user.id&&mark.kind==='signup')){
-  notice.textContent='登録が完了しました。ログイン中です。';
+ const justRegistered=pendingSignup || (user?.id&&mark?.id===user.id&&mark.kind==='signup');
+ document.getElementById('rrSignupRanking').hidden=!justRegistered;
+ if(justRegistered){
+  notice.textContent=document.documentElement.lang==='en'?'Registration complete. You’re signed in.':'登録が完了しました。ログイン中です。';
   notice.hidden=false;
  } else if(user?.id&&mark?.id===user.id&&mark.kind==='login'){
   notice.textContent=name?'ようこそ、'+name+'さん！ログイン中です。':'ようこそ！ログイン中です。';
@@ -5464,6 +5463,9 @@ function rrP0Render(user){
  let dismissed=false;try{dismissed=localStorage.getItem('rr-p0-dismiss:'+user.id)==='1';}catch(e){}
  prompt.hidden=!!name||dismissed;
 }
+document.getElementById('rrSignupRankingLater').addEventListener('click',()=>{
+ document.getElementById('rrSignupRanking').hidden=true;
+});
 document.getElementById('rrP0Setup').addEventListener('click',openAccountPanel);
 document.getElementById('rrP0Dismiss').addEventListener('click',()=>{document.getElementById('rrP0Prompt').hidden=true;if(currentUser?.id)try{localStorage.setItem('rr-p0-dismiss:'+currentUser.id,'1');}catch(e){}});
 function setAuthMessage(
@@ -5743,9 +5745,11 @@ async function signup() {
     if (!Array.isArray(data.user?.identities) || data.user.identities.length > 0) {
       rrP0QueuePendingSignup(data.user);
     }
-    setAuthMessage(
-      '登録を受け付けました。確認メールが届いた場合は、リンクを開いて登録を完了してください。'
-    );
+    setAuthMessage(document.documentElement.lang === 'en'
+      ? '② Open your confirmation email. If it arrives, tap “Confirm email” to finish signing up.'
+      : '② 確認メールを開く。メールが届いたら「登録を完了する」をタップしてください。');
+    authMessage.dataset.status = 'success';
+    authMessage.scrollIntoView({block:'nearest'});
 
   }
   catch(error) {
@@ -30942,7 +30946,13 @@ updateScrollToTopButton();
     const link=event.target.closest('a[href]');
     if(!link)return;
     const target=new URL(link.href,location.href);
-    if(target.pathname===location.pathname && target.hash==='#authCard')reveal();
+    if(target.origin===location.origin && target.pathname===location.pathname && target.hash==='#authCard'){
+      if(link.dataset.authEntry){
+        form.dataset.authMode=link.dataset.authEntry;
+        document.getElementById('passwordInput').autocomplete=link.dataset.authEntry==='signup'?'new-password':'current-password';
+      }
+      reveal();
+    }
   });
   window.addEventListener('hashchange',()=>{
     if(location.hash==='#authCard')reveal();
