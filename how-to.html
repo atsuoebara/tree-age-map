@@ -28,6 +28,8 @@
     main section[id], #howtoContentsTitle { scroll-margin-top: 90px; }
     .howtoContents { padding: 18px; margin: 24px 0; border: 1px solid #507386; border-radius: 16px; background: #102337; }
     .howtoContents ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; padding: 0; list-style: none; }
+    main section a:not(.mainButton) { color: #a7e8ff; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    main section a:not(.mainButton):focus-visible { outline: 2px solid #a7e8ff; outline-offset: 3px; }
     .howtoContents a { display: flex; align-items: center; min-height: 44px; padding: 10px 12px; border: 1px solid #507386; border-radius: 10px; color: #fff; font-weight: 700; }
 
   body {
@@ -314,7 +316,8 @@
     <section id="history">
       <h2>自分の走った履歴はどこ？</h2>
       <p>ログイン後、「ラン追加」の近くにある「カレンダーで探す」を押すと、日付から自分のランを探せます。「ランニング記録」では「カレンダー」と「従来の一覧」を切り替えられます。</p>
-      <p><a href="./index.html">ランリングを開く</a></p>
+      <p><a href="./index.html#runCalendarQuickButton">ログイン済みの方は「カレンダーで探す」へ</a></p>
+      <p><a href="./index.html#authCard">ログインする</a></p>
       <p><a href="#howtoContentsTitle">使い方一覧へ戻る</a></p>
     </section>
 
@@ -773,7 +776,8 @@
       "スマホのホーム画面から開きたい": "How do I add it to my home screen?",
       "困ったときはどうする？": "What if I need help?",
       "ログイン後、「ラン追加」の近くにある「カレンダーで探す」を押すと、日付から自分のランを探せます。「ランニング記録」では「カレンダー」と「従来の一覧」を切り替えられます。": "After signing in, select “Find by calendar” near the import controls to find your runs by date. In your run records, you can switch between Calendar and Original list.",
-      "ランリングを開く": "Open Runner’s Rings",
+      "ログイン済みの方は「カレンダーで探す」へ": "Signed in? Go to Find by calendar",
+      "ログインする": "Log in",
       "使い方一覧へ戻る": "Back to the guide index",
       "Rings Todayを開く": "Open Rings Today",
       "Rings Rankingで、DISTANCE（走行距離）やEXPLORE（走った地域の広がり）の順位を見られます。月間・年間を切り替えられます。表示名や距離などの公開範囲は、ランキングの表示設定であとから変更できます。": "In Rings Ranking, see standings for DISTANCE and EXPLORE, and switch between monthly and annual views. You can change what you share, such as your display name or distance, in the display settings.",
