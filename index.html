@@ -13986,7 +13986,7 @@ function openRunCalendar(){
  rrCalSetMode('calendar');
  cloudRunsPanel.scrollIntoView({behavior:'smooth',block:'start'});
 }
-document.getElementById('runCalendarQuickButton').addEventListener('click',openRunCalendar);
+document.getElementById('runCalendarQuickButton').onclick=openRunCalendar;
 document.getElementById('rrCalendarTopButton').addEventListener('click',openRunCalendar);
 
 /* =====================================
