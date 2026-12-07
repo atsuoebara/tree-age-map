@@ -164,6 +164,12 @@ export async function testLoader(loader) {
   assert.equal(clean.timers.length, 1, 'watcher started');
   console.log('PASS DIRECT clean environment injects the issued switch tag');
 
+  const manuallyOff = directFixture();
+  await runDirect(manuallyOff, variant('OFF', START, 0));
+  assert.equal(manuallyOff.slots.length, 0, 'MODE=OFF adds no ad slot');
+  assert.equal(manuallyOff.scripts.length, 0, 'MODE=OFF creates no external ad script');
+  console.log('PASS DIRECT manual shutdown with MODE=OFF');
+
   const blocked = async (label, fx, code = directCode) => {
     await runDirect(fx, code);
     assert.equal(fx.slots.length, 0, label);
@@ -218,20 +224,16 @@ export async function testLoader(loader) {
   console.log('PASS DIRECT storage event removes the slot on cross-tab change');
 
   // ---------- Shipped configuration ----------
-  // Activation build: MODE=DIRECT with the approved window
-  // [2026-12-03 00:00 JST, 2027-01-03 00:00 JST). The fixture clock
-  // (2026-12-20) is after the prior deadline and inside the extended window.
+  // Activation build: MODE=DIRECT with no scheduled end. Test well beyond
+  // the former Jan 3 deadline so a stale expiry cannot pass unnoticed.
   const shipped = directFixture();
   await runDirect(shipped, loader);
   assert.equal(configuredMode, 'DIRECT', 'activation build ships DIRECT');
-  assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment inside the window');
-  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 1798902000000;'),
-    'shipped DIRECT window is the approved 2026-12-03..2027-01-03 JST window');
-  const beforeEnd = directFixture({ now: END - 1 });
-  await runDirect(beforeEnd, loader);
-  assert.equal(beforeEnd.slots.length, 1, 'shipped loader remains active until one millisecond before the deadline');
-  const atEnd = directFixture({ now: END });
-  await runDirect(atEnd, loader);
-  assert.equal(atEnd.slots.length, 0, 'shipped loader stops at the deadline');
-  console.log('PASS actual configured loader (MODE=' + configuredMode + ', approved window)');
+  assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment');
+  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 0;'),
+    'shipped DIRECT configuration has a valid start and no scheduled end');
+  const longAfterFormerEnd = directFixture({ now: Date.parse('2027-06-20T00:00:00+09:00') });
+  await runDirect(longAfterFormerEnd, loader);
+  assert.equal(longAfterFormerEnd.slots.length, 1, 'shipped loader remains active well beyond the former deadline');
+  console.log('PASS actual configured loader (MODE=' + configuredMode + ', no scheduled end)');
 }
