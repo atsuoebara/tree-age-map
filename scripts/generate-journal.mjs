@@ -79,6 +79,21 @@ function articleBodyWithAffiliate(slug, language, body) {
   return `<div class="body">${escaped.slice(0, split)}</div>\n      ${block}\n      <div class="body">${escaped.slice(split)}</div>`;
 }
 
+function appBridge(language) {
+  const isJa = language === 'ja';
+  return \`<section class="rr-app-bridge" aria-labelledby="rr-app-bridge-title-\${language}">
+        <h2 id="rr-app-bridge-title-\${language}">\${isJa ? 'あなたのランも、地図に残せます。' : 'Your runs can become a map, too.'}</h2>
+        <p>\${isJa
+          ? "走った道を重ねて、年輪のように残す Runner's Rings。登録は無料です。"
+          : "Runner’s Rings layers the roads you’ve run into a map that grows over time. Signing up is free."}</p>
+        <div class="rr-app-bridge-actions">
+          <a class="rr-app-bridge-primary" href="/index.html#authCard">\${isJa ? '無料で始める' : 'Start for free'}</a>
+          <a href="/sample.html">\${isJa ? 'サンプル地図を見る' : 'View a sample map'}</a>
+          <a href="/how-to.html#howtoContentsTitle">\${isJa ? 'できることを見る' : 'See what you can do'}</a>
+        </div>
+      </section>\`;
+}
+
 function absoluteImage(url) {
   if (!url) return null;
   try {
@@ -123,6 +138,7 @@ function articlePage(post) {
       </div><p class="feedback" aria-live="polite"></p>
       <p class="rr-creator-link">${language === 'ja' ? '作っている人' : 'Made by'}：<a href="https://www.instagram.com/atsuoebarun/" target="_blank" rel="noopener noreferrer" aria-label="${language === 'ja' ? 'Atsuo Ebaraの個人Instagram' : 'Atsuo Ebara personal Instagram'}">Atsuo Ebara · Instagram</a><span>${language === 'ja' ? '（個人アカウント）' : ' (personal account)'}</span></p>
       <a class="back" href="/journal.html">${language === 'ja' ? 'Journal一覧へ戻る' : 'Back to Journal'}</a>
+      ${appBridge(language)}
     </article>`;
   const jsonLd = JSON.stringify({"@context":"https://schema.org","@type":"BlogPosting","headline":titleJa,"description":summaryJa.slice(0,200),"inLanguage":"ja","datePublished":dateObj.toISOString(),"url":permalink,"mainEntityOfPage":{"@type":"WebPage","@id":permalink},"isPartOf":{"@type":"Blog","name":"Rings Journal","url":"https://runnersrings.com/journal.html"},...(img?{"image":img}:{})}).replace(/</g,'\\u003c');
   return `<!doctype html>
@@ -156,7 +172,7 @@ function articlePage(post) {
   header{background:#0f1d2f;padding:18px 16px;border-bottom:1px solid #28364a}.inner{max-width:760px;margin:auto;display:flex;justify-content:space-between;gap:12px;align-items:center}
   header strong{font-size:19px}button{cursor:pointer;background:#25384e;color:white;border:1px solid #61738a;border-radius:20px;padding:9px 13px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button.active{background:#ff2bd6;border-color:#ff2bd6}
   main{max-width:760px;margin:auto;padding:35px 16px 65px}article h1{font-size:clamp(23px,5vw,32px);line-height:1.5}.category{font-size:12px;color:#eaff00;font-weight:bold}time{display:block;margin-top:10px;color:#9eacc0;font-size:12px}.summary{font-size:16px;line-height:1.8;color:#d6e0ee}.body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;font-size:15px;color:#c4d0e0;margin:24px 0 38px}.hero{display:block;margin:20px auto;max-width:100%;max-height:600px;object-fit:contain;border-radius:12px}
-  .share{display:flex;flex-wrap:wrap;gap:10px}.share a{color:#fff;border:1px solid #61738a;background:#25384e;border-radius:20px;padding:10px 13px;text-decoration:none;font-size:13px;font-weight:bold;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.feedback{min-height:1em;color:#eaff00;font-size:12px}.rr-creator-link{font-size:12px;line-height:1.7;color:#9ba8b9;margin:16px 0 4px}.rr-creator-link a{color:#cbd5e1;text-underline-offset:3px;overflow-wrap:anywhere}.rr-creator-link a:hover{color:#ff2bd6}.back{display:inline-block;color:#fff;text-decoration:none;background:#ff2bd6;border-radius:25px;padding:11px 20px;margin-top:14px;font-size:13px;font-weight:bold}.back-top{margin:0 0 16px}footer{text-align:center;color:#9ba8b9;border-top:1px solid #2b3543;padding:20px;font-size:12px}
+  .share{display:flex;flex-wrap:wrap;gap:10px}.share a{color:#fff;border:1px solid #61738a;background:#25384e;border-radius:20px;padding:10px 13px;text-decoration:none;font-size:13px;font-weight:bold;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.feedback{min-height:1em;color:#eaff00;font-size:12px}.rr-creator-link{font-size:12px;line-height:1.7;color:#9ba8b9;margin:16px 0 4px}.rr-creator-link a{color:#cbd5e1;text-underline-offset:3px;overflow-wrap:anywhere}.rr-creator-link a:hover{color:#ff2bd6}.back{display:inline-block;color:#fff;text-decoration:none;background:#ff2bd6;border-radius:25px;padding:11px 20px;margin-top:14px;font-size:13px;font-weight:bold}.back-top{margin:0 0 16px}.rr-app-bridge{margin:26px 0 4px;padding:22px 20px;border:1px solid rgba(255,43,214,.55);border-radius:18px;background:linear-gradient(135deg,rgba(255,43,214,.16),rgba(18,39,62,.96) 58%);box-shadow:0 14px 34px rgba(0,0,0,.2)}.rr-app-bridge h2{margin:0 0 8px;font-size:clamp(20px,4vw,26px);line-height:1.4;color:#fff}.rr-app-bridge p{margin:0 0 18px;color:#d8e2ef;line-height:1.75;font-size:15px}.rr-app-bridge-actions{display:flex;flex-wrap:wrap;gap:10px}.rr-app-bridge-actions a{display:flex;flex:1 1 170px;min-height:48px;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #718096;border-radius:12px;background:#17283d;color:#fff;text-decoration:none;text-align:center;font-size:14px;font-weight:750;line-height:1.35;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.rr-app-bridge-actions a:hover{border-color:#fff}.rr-app-bridge-actions a.rr-app-bridge-primary{background:#ffe34d;color:#172033;border-color:#ffe34d}@media(max-width:520px){.rr-app-bridge{padding:18px 15px}.rr-app-bridge-actions{display:grid;grid-template-columns:1fr}.rr-app-bridge-actions a{width:100%}}footer{text-align:center;color:#9ba8b9;border-top:1px solid #2b3543;padding:20px;font-size:12px}
   </style>
 </head>
 <body>
