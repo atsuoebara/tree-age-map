@@ -78,9 +78,9 @@ export async function testLoader(loader) {
   console.log('PASS IFRAME sizing and narrow/embedded/missing-body guards');
 
   // ---------- DIRECT mode ----------
-  const NOW = Date.parse('2026-12-10T00:00:00Z');
-  const START = Date.parse('2026-12-03T00:00:00Z');
-  const END = Date.parse('2026-12-17T00:00:00Z');
+  const NOW = Date.parse('2026-12-20T00:00:00+09:00');
+  const START = Date.parse('2026-12-03T00:00:00+09:00');
+  const END = Date.parse('2027-01-03T00:00:00+09:00');
   const flush = async () => { for (let i = 0; i < 30; i++) await new Promise(r => setImmediate(r)); };
   const storageStub = (entries = {}) => {
     const map = new Map(Object.entries(entries));
@@ -112,11 +112,11 @@ export async function testLoader(loader) {
       }
     };
   };
-  function directFixture({ width = 320, ua = 'iPhone', pathname = '/today.html',
+  function directFixture({ now = NOW, width = 320, ua = 'iPhone', pathname = '/today.html',
     local = { 'runners-rings-language': 'ja', 'RunnerRingsMapViewMode': 'rings', 'RunnerRingsImportIntroSeen': '1', 'RunnerRingsMapPrivacySeen': '1' },
     session = { 'runner-rings-splash-shown': '1', 'rr-language-return-monthly': '{}' },
     cookie = '_ga=GA1.1.1; _ga_CX6V4G2ML5=GS1.1.1',
-    cachesList = ['rr-static-2026.12.03.03'],
+    cachesList = ['rr-static-2026.12.07.03'],
     idb = idbStub() } = {}) {
     const slots = [], scripts = [], timers = [], listeners = {};
     const body = { appendChild(node) { slots.push(node); } };
@@ -144,7 +144,7 @@ export async function testLoader(loader) {
       indexedDB: idb,
       setInterval: fn => { timers.push(fn); return timers.length; },
       clearInterval: () => {},
-      Date: { now: () => NOW } };
+      Date: { now: () => now } };
     return { sandbox, slots, scripts, timers, listeners, localMap: sandbox.localStorage._map };
   }
   const runDirect = async (fx, code) => { vm.runInNewContext(code, fx.sandbox); await flush(); };
@@ -219,13 +219,19 @@ export async function testLoader(loader) {
 
   // ---------- Shipped configuration ----------
   // Activation build: MODE=DIRECT with the approved window
-  // [2026-12-03 00:00 JST, 2026-12-17 00:00 JST). The fixture clock
-  // (2026-12-10) sits inside the window, so a clean environment loads.
+  // [2026-12-03 00:00 JST, 2027-01-03 00:00 JST). The fixture clock
+  // (2026-12-20) is after the prior deadline and inside the extended window.
   const shipped = directFixture();
   await runDirect(shipped, loader);
   assert.equal(configuredMode, 'DIRECT', 'activation build ships DIRECT');
   assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment inside the window');
-  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 1797433200000;'),
-    'shipped DIRECT window is the approved 2026-12-03..2026-12-17 JST window');
+  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 1798902000000;'),
+    'shipped DIRECT window is the approved 2026-12-03..2027-01-03 JST window');
+  const beforeEnd = directFixture({ now: END - 1 });
+  await runDirect(beforeEnd, loader);
+  assert.equal(beforeEnd.slots.length, 1, 'shipped loader remains active until one millisecond before the deadline');
+  const atEnd = directFixture({ now: END });
+  await runDirect(atEnd, loader);
+  assert.equal(atEnd.slots.length, 0, 'shipped loader stops at the deadline');
   console.log('PASS actual configured loader (MODE=' + configuredMode + ', approved window)');
 }
