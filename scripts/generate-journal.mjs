@@ -81,17 +81,17 @@ function articleBodyWithAffiliate(slug, language, body) {
 
 function appBridge(language) {
   const isJa = language === 'ja';
-  return \`<section class="rr-app-bridge" aria-labelledby="rr-app-bridge-title-\${language}">
-        <h2 id="rr-app-bridge-title-\${language}">\${isJa ? 'あなたのランも、地図に残せます。' : 'Your runs can become a map, too.'}</h2>
-        <p>\${isJa
+  return `<section class="rr-app-bridge" aria-labelledby="rr-app-bridge-title-${language}">
+        <h2 id="rr-app-bridge-title-${language}">${isJa ? 'あなたのランも、地図に残せます。' : 'Your runs can become a map, too.'}</h2>
+        <p>${isJa
           ? "走った道を重ねて、年輪のように残す Runner's Rings。登録は無料です。"
           : "Runner’s Rings layers the roads you’ve run into a map that grows over time. Signing up is free."}</p>
         <div class="rr-app-bridge-actions">
-          <a class="rr-app-bridge-primary" href="/index.html#authCard">\${isJa ? '無料で始める' : 'Start for free'}</a>
-          <a href="/sample.html">\${isJa ? 'サンプル地図を見る' : 'View a sample map'}</a>
-          <a href="/how-to.html#howtoContentsTitle">\${isJa ? 'できることを見る' : 'See what you can do'}</a>
+          <a class="rr-app-bridge-primary" href="/index.html#authCard">${isJa ? '無料で始める' : 'Start for free'}</a>
+          <a href="/sample.html">${isJa ? 'サンプル地図を見る' : 'View a sample map'}</a>
+          <a href="/how-to.html#howtoContentsTitle">${isJa ? 'できることを見る' : 'See what you can do'}</a>
         </div>
-      </section>\`;
+      </section>`;
 }
 
 function absoluteImage(url) {
