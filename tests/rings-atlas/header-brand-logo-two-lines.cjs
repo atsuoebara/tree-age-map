@@ -3,11 +3,13 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const html=fs.readFileSync(path.resolve(__dirname,'../../index.html'),'utf8');
 const count=id=>(html.match(new RegExp('id="'+id+'"','g'))||[]).length;
-for(const id of ['rrHeaderTopRow','rrHeaderBrand','rrHeaderLogo','rrHeaderAccount',
+for(const id of ['rrHeaderTopRow','rrHeaderBrand','rrHeaderBrandText','rrHeaderLogo','rrHeaderAccount',
   'accountProfileArea','accountSettingsButton','rrMapRecordSummary'])assert.equal(count(id),1,'unique '+id);
 const header=html.slice(html.indexOf('<header>'),html.indexOf('</header>')+9);
 assert.match(header,/<div id="rrHeaderBrand">[\s\S]*?<img id="rrHeaderLogo" src="\.\/icon\.PNG"[^>]*>[\s\S]*?<h1>/);
 assert.match(header,/<span class="rrBrandEnglish">Runner's Rings<\/span><span class="brandReading">（ランナーズリングス）<\/span>/);
+assert.match(header,/<div id="rrHeaderBrandText">[\s\S]*?<p class="rrHeaderTagline">走った記録ではなく、走った人生を残す。<\/p>/);
+assert(header.indexOf('class="rrHeaderTagline"')<header.indexOf('id="rrHeaderAccount"'));
 assert(header.indexOf('id="rrHeaderLogo"')<header.indexOf('class="rrBrandEnglish"'));
 assert(header.indexOf('class="brandReading"')<header.indexOf('id="rrHeaderAccount"'));
 assert.match(html,/header #rrHeaderBrand h1 a\s*\{[^}]*flex-direction:column/);
