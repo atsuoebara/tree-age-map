@@ -181,7 +181,12 @@ begin
   end if;
   update garmin_private.worker_lease set expires_at=now()+interval '5 minutes',token=p_token where id and expires_at<now();
   if not found then return false; end if;
-  delete from garmin_private.rings_now_samples_trial where expires_at <= clock_timestamp();
+  begin
+    delete from garmin_private.rings_now_samples_trial where expires_at <= clock_timestamp();
+  exception
+    -- The trial table may be removed before this shared worker function is restored.
+    when undefined_table then null;
+  end;
   return true;
 end $$;
 revoke all on function public.garmin_worker_lease(uuid,boolean) from public,anon,authenticated;
