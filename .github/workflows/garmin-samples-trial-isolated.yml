@@ -6,6 +6,7 @@ on:
       - 'supabase/functions/garmin-activity-push/trial-extract.mjs'
       - 'supabase/garmin-samples-trial.sql'
       - 'tests/garmin-samples-trial*'
+      - 'docs/rings-now-garmin-samples-trial-activation.md'
       - '.github/workflows/garmin-samples-trial-isolated.yml'
 permissions:
   contents: read
