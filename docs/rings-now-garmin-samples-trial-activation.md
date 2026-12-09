@@ -49,7 +49,7 @@ Atsuoの本人確認と追加同意を確認し、管理者だけが制御行を
 - `owner_user_id`：本人のRunner's Rings user ID
 - `connection_version`：現在のGarmin接続世代
 - `consented_at`：追加同意を得た時刻
-- `starts_at)、`expires_at)：同意後の試験期間（最大7日）
+- `starts_at`、`expires_at`：同意後の試験期間（最大7日）
 - `recording_mode`：`smart` または `one_second`
 - `auto_pause_enabled`：本人が確認した設定
 
@@ -59,14 +59,33 @@ Atsuoの本人確認と追加同意を確認し、管理者だけが制御行を
 
 制御行の内容を二人で照合した後、Supabase Function Secrets/Environmentに以下を設定する。
 
-- `RR_GARMIN_SAMPLES_TRIAL_OWNER_ID)：本人のRunner's Rings user UUID
+- `RR_GARMIN_SAMPLES_TRIAL_OWNER_ID`：本人のRunner's Rings user UUID
 - `RR_GARMIN_SAMPLES_TRIAL_HANDLER_ENABLED=true`
 
 値を設定しただけではデータ保存は始めない。管理者が制御行の対象・期間・同意・接続世代をもう一度確認し、最後に `enabled=true` とする。
 
 管理者用SQL画面で同じpreflight確認SQLを実行し、結果が `true` であることを確認する。trueでない場合は試験を開始せず、制御行・接続・同意・期間・環境値を確認する。trueになった後、試験開始時刻と同意記録を非公開の運用記録へ残す。
 
-### 6. 自動配備が起きた場合
+### 6. 初回データを確認する
+
+有効化後に最初の対象ランの通知が保存されたら、次のランや比較に進む前に、管理者用SQL画面で最新行だけを確認する。
+
+```sql
+select activity_id, device_name, recording_mode, auto_pause_enabled,
+       numeric_sample_key_names, sample_field_presence, sample_field_units,
+       input_sample_count, missing_timestamp_sample_count
+from garmin_private.rings_now_samples_trial
+order by created_at desc
+limit 1;
+```
+
+実際のキー名、許可リスト各項目の存在数・割合・単位、機種、記録方式、オートポーズが事前確認した内容と合っているかを見る。未知の数値項目は名前だけで、値は保存されない。GPSの数値がサンプルに入っていないことも確認する。出力・サンプル値・識別情報はチャットやGitHubへ貼らない。
+
+距離・開始時刻・時計時間など比較に必要な項目名が見つからない、存在率が想定と合わない、単位や機種設定に疑問がある、GPS値が含まれるなどの不一致があれば、すぐ制御行をOFFにし、handler環境スイッチを無効化または削除する。比較や次のランへ進まず、原因を調べてコード／許可リストを監査付きで修正してから再取得する。
+
+ケイデンス項目が見つからない場合は、値を生成せず「Activity Detailsでは取得できない」と記録する。これは想定済みの結果として扱い、ケイデンスをFIT経路だけにするかはAtsuoが後で判断する。
+
+### 7. 自動配備が起きた場合
 
 再監査ではGitHubリポジトリ内に配備workflowやSupabase配備用トークンの記述がなく、Supabase GitHub連携も未接続と確認された。別経路の配備設定は確認範囲外である。
 
