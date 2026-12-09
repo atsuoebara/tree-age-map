@@ -4699,7 +4699,7 @@ const REPO = 'tree-age-map';
 const BRANCH = 'main';
 
 const APP_VERSION = '1.0';
-const APP_BUILD = '2026.12.09.07'; // Increment for each future index.html release.
+const APP_BUILD = '2026.12.09.08'; // Increment for each future index.html release.
 document.getElementById('appVersion').textContent =
   `Version ${APP_VERSION} ｜ Build ${APP_BUILD}`;
 
@@ -31347,12 +31347,17 @@ header.rrHasAccount #languageSwitch { position:static; width:max-content; max-wi
   #rrHeaderAccount #accountDisplayName { font-size:12px; }
   #rrHeaderAccount #accountSettingsButton { font-size:11px; }
 }
+@media(min-width:361px) and (max-width:420px) {
+  #rrHeaderAccount { flex:0 0 54%; max-width:54%; }
+  #rrHeaderAccount #accountProfileArea { width:100%; }
+  #rrHeaderAccount #accountSettingsButton { min-height:40px; padding:6px 7px; font-size:10px; white-space:nowrap; }
+}
 @media(max-width:360px) {
   #rrHeaderAccount #accountAvatar { display:none; }
   #rrHeaderAccount #accountSettingsButton { padding:6px 7px; font-size:10px; }
 }
 </style>
-<script defer src="./header-account-placement.js?v=20261209-02"></script>
+<script defer src="./header-account-placement.js?v=20261209-03"></script>
 <!-- Duplicate homepage translation patch retired: index.html is canonical. -->
 <script defer src="/rr-admax.js?v=admax-20261203-03"></script>
 </body>
