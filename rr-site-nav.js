@@ -32,6 +32,7 @@ const css=document.createElement('style');css.textContent=`
 /* Duplicate five-card navigation is replaced by the global site menu. */
 body>.featureNav, nav.featureNav{display:none!important}
 @media(max-width:960px){#rrGlobalNavigation .rrNavDesktop{display:none}#rrGlobalNavigation .rrNavMobile{display:block}}
+@media(min-width:621px) and (max-width:960px){#rrGlobalNavigation .rrNavDropdown{left:0;right:auto}}
 `;document.head.append(css);
 const nav=document.createElement('nav');nav.id='rrGlobalNavigation';nav.setAttribute('aria-label','Runner\'s Rings site navigation');
 const row=document.createElement('div');row.className='rrNavRow';
