@@ -18,7 +18,7 @@
   if (settingsButton && !profile.querySelector('#rrShareAppButton')) {
     const actions = document.createElement('div');
     actions.id = 'rrHeaderAccountActions';
-    actions.style.cssText = 'display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:nowrap;max-width:100%';
+    actions.style.cssText = 'display:flex;align-items:center;justify-content:flex-end;gap:5px;max-width:100%';
     profile.insertBefore(actions, settingsButton);
     actions.appendChild(settingsButton);
 
