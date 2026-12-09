@@ -89,6 +89,12 @@ test('handler integration schedules only after durable receipt and cannot await 
   assert.match(handler,/RR_GARMIN_SAMPLES_TRIAL_OWNER_ID/);
   assert.match(handler,/EdgeRuntime\.waitUntil/);
   assert.match(handler,/garmin_store_samples_trial/);
+  assert.ok(handler.indexOf("await enqueue(body)") < handler.indexOf("return response(200,'OK')"));
+  assert.match(handler,/catch\{return response\(503,'Retry later'\);\}/);
+  const sanitized=handler.match(/function sanitized\(d\) \{[\s\S]*?\n\}/)?.[0];
+  assert.ok(sanitized);
+  assert.match(sanitized,/latitudeInDegree/);
+  assert.doesNotMatch(sanitized,/heartRate|stepsPerMinute|clockDurationInSeconds|deviceSerial/);
   const extractor=source('supabase/functions/garmin-activity-push/trial-extract.mjs');
   assert.match(extractor,/\.catch\(\(\) => undefined\)/);
   assert.match(extractor,/samplesPerBatch: 80_000/);
@@ -106,5 +112,8 @@ test('candidate SQL is OFF by default, private, bounded, service-only, and reche
   assert.match(sql,/delete from garmin_private\.rings_now_samples_trial where expires_at <= clock_timestamp\(\)/i);
   assert.match(sql,/grant execute on function public\.garmin_store_samples_trial\(uuid,jsonb\) to service_role/i);
   assert.match(sql,/grant execute on function public\.garmin_samples_trial_enabled\(uuid\) to service_role/i);
+  const isolated=source('tests/garmin-samples-trial-isolated.sql');
+  assert.match(isolated,/receiver behavior changed after trial schema/);
+  assert.match(isolated,/baseline receiver behavior mismatch/);
 });
 
