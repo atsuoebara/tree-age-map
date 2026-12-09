@@ -13,25 +13,23 @@
   slot.hidden = true;
   slot.appendChild(profile);
 
-  // Place the privacy-safe invite beneath the tagline, using the otherwise empty
-  // left side of the header. The sign-in state still controls its visibility.
+  // Keep the privacy-safe invitation beside account settings in one compact row.
   const settingsButton = profile.querySelector('#accountSettingsButton');
-  const tagline = header.querySelector('#rrHeaderBrandText .rrHeaderTagline');
-  let shareSlot = null;
-  if (settingsButton && tagline && !header.querySelector('#rrShareAppButton')) {
-    shareSlot = document.createElement('div');
-    shareSlot.id = 'rrHeaderShareSlot';
-    shareSlot.hidden = true;
-    tagline.insertAdjacentElement('afterend', shareSlot);
+  if (settingsButton && !profile.querySelector('#rrShareAppButton')) {
+    const actions = document.createElement('div');
+    actions.id = 'rrHeaderAccountActions';
+    actions.style.cssText = 'display:flex;align-items:center;justify-content:flex-end;gap:5px;max-width:100%';
+    profile.insertBefore(actions, settingsButton);
+    actions.appendChild(settingsButton);
 
     const shareButton = document.createElement('button');
     shareButton.id = 'rrShareAppButton';
     shareButton.type = 'button';
     shareButton.setAttribute('aria-label', "Runner's Ringsを友達に紹介");
     shareButton.title = "Runner's Ringsを友達に紹介";
-    shareButton.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-height:40px;max-width:100%;margin-top:8px;padding:6px 9px;border:1px solid #78eaff;background:#123349;color:#d9f8ff;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer';
+    shareButton.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px;max-width:100%;padding:6px 6px;border:1px solid #78eaff;background:#123349;color:#d9f8ff;border-radius:999px;font-size:10px;font-weight:800;white-space:nowrap;cursor:pointer;flex:0 0 auto';
     shareButton.innerHTML = '<span data-art-lang="ja">↗ 友達に紹介</span><span data-art-lang="en">↗ Share</span>';
-    shareSlot.appendChild(shareButton);
+    actions.appendChild(shareButton);
 
     shareButton.addEventListener('click', async () => {
       const english = document.documentElement.lang === 'en';
@@ -75,7 +73,6 @@
     const signedIn = getComputedStyle(root).display !== 'none' &&
                      getComputedStyle(auth).display === 'none';
     slot.hidden = !signedIn;
-    if (shareSlot) shareSlot.hidden = !signedIn;
     header.classList.toggle('rrHasAccount', signedIn);
   }
   const observer = new MutationObserver(sync);

@@ -49,8 +49,8 @@ test('published document and host retain disabled gates, opaque frame, no file i
  assert.match(child,/event\.source!==window\.parent/);
  assert.match(child,/event\.origin!==PARENT_ORIGIN/);
  assert.match(child,/window\.origin!=='null'/);
- assert.match(html,/APP_BUILD = '2026\.12\.09\.07'/);
- assert.match(sw,/RR_BUILD = '2026\.12\.09\.07'/);
+ assert.match(html,/APP_BUILD = '2026\.12\.09\.09'/);
+ assert.match(sw,/RR_BUILD = '2026\.12\.09\.09'/);
  assert.match(html,/const VISITED_BORDER_COLOR = '#d50000'/);
  assert.match(html,/const VISITED_BORDER_WEIGHT = 1\.2/);
  assert.match(html,/const VISITED_BORDER_OPACITY = 0\.95/);
