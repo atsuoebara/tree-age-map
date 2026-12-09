@@ -1,5 +1,5 @@
 /* Runner's Rings: central advertising gate (common loader).
-   Loader version: admax-20261203-03 (must match scripts/prepare-admax-pages.mjs
+   Loader version: admax-20261208-01 (must match scripts/prepare-admax-pages.mjs
    and scripts/generate-journal.mjs).
 
    Modes (exactly one; change only via a reviewed change plus a version bump):
@@ -15,9 +15,9 @@
    error, or any store that cannot be enumerated stops loading (fail
    closed). The check runs before and after injection, and a watcher keeps
    checking while the page stays open; if the environment stops being
-   clean, the slot is removed. DIRECT is also bounded by the
-   [DIRECT_START, DIRECT_END) window below; with the window unset, DIRECT
-   never loads. Japan-only cannot be enforced client-side in DIRECT mode;
+   clean, the slot is removed. DIRECT requires a valid DIRECT_START.
+   DIRECT_END=0 means there is no scheduled end; set MODE to OFF to stop it.
+   Japan-only cannot be enforced client-side in DIRECT mode;
    delivery relies on the provider's own targeting (accepted limitation).
 
    DIRECT does NOT provide the isolation of the sandboxed IFRAME mode.
@@ -25,10 +25,10 @@
 (() => {
   'use strict';
   const MODE = 'DIRECT';
-  // Activation window (JST): [2026-12-03 00:00, 2026-12-17 00:00), 14 days.
-  // Ads stop automatically at DIRECT_END; extending needs a new change.
+  // Activation began at 2026-12-03 00:00 JST. DIRECT_END=0 means no time-based expiry.
+  // To stop DIRECT, change MODE to OFF and publish with a bumped loader URL version.
   const DIRECT_START = 1796223600000;
-  const DIRECT_END = 1797433200000;
+  const DIRECT_END = 0;
   if (MODE === 'OFF') return;
   if (window.self !== window.top || !document.body) return;
   if (document.querySelector('.rr-admax-slot')) return;
@@ -169,7 +169,8 @@
   };
   const inWindow = () => {
     const now = Date.now();
-    return DIRECT_START > 0 && DIRECT_END > DIRECT_START && now >= DIRECT_START && now < DIRECT_END;
+    return DIRECT_START > 0 && now >= DIRECT_START &&
+      (DIRECT_END === 0 || (DIRECT_END > DIRECT_START && now < DIRECT_END));
   };
   const injectTag = wrap => {
     const div = document.createElement('div');

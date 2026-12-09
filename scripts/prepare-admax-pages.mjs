@@ -3,7 +3,7 @@ import { join } from 'node:path';
 // Must match the loader version declared in rr-admax.js. A mode switch
 // (OFF/IFRAME/DIRECT) always bumps this version so the change is not
 // delayed by HTTP caching of the loader file (audit condition M6).
-const LOADER_VERSION = 'admax-20261203-03';
+const LOADER_VERSION = 'admax-20261208-01';
 const tag = '<script defer src="/rr-admax.js?v=' + LOADER_VERSION + '"></script>';
 const legacyTag = '<script defer src="/rr-admax.js"></script>';
 const versionedRe = /<script defer src="\/rr-admax\.js\?v=[^"]*"><\/script>/g;

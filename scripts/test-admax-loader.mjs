@@ -78,9 +78,9 @@ export async function testLoader(loader) {
   console.log('PASS IFRAME sizing and narrow/embedded/missing-body guards');
 
   // ---------- DIRECT mode ----------
-  const NOW = Date.parse('2026-12-10T00:00:00Z');
-  const START = Date.parse('2026-12-03T00:00:00Z');
-  const END = Date.parse('2026-12-17T00:00:00Z');
+  const NOW = Date.parse('2026-12-20T00:00:00+09:00');
+  const START = Date.parse('2026-12-03T00:00:00+09:00');
+  const END = Date.parse('2027-01-03T00:00:00+09:00');
   const flush = async () => { for (let i = 0; i < 30; i++) await new Promise(r => setImmediate(r)); };
   const storageStub = (entries = {}) => {
     const map = new Map(Object.entries(entries));
@@ -112,11 +112,11 @@ export async function testLoader(loader) {
       }
     };
   };
-  function directFixture({ width = 320, ua = 'iPhone', pathname = '/today.html',
+  function directFixture({ now = NOW, width = 320, ua = 'iPhone', pathname = '/today.html',
     local = { 'runners-rings-language': 'ja', 'RunnerRingsMapViewMode': 'rings', 'RunnerRingsImportIntroSeen': '1', 'RunnerRingsMapPrivacySeen': '1' },
     session = { 'runner-rings-splash-shown': '1', 'rr-language-return-monthly': '{}' },
     cookie = '_ga=GA1.1.1; _ga_CX6V4G2ML5=GS1.1.1',
-    cachesList = ['rr-static-2026.12.03.03'],
+    cachesList = ['rr-static-2026.12.07.03'],
     idb = idbStub() } = {}) {
     const slots = [], scripts = [], timers = [], listeners = {};
     const body = { appendChild(node) { slots.push(node); } };
@@ -144,7 +144,7 @@ export async function testLoader(loader) {
       indexedDB: idb,
       setInterval: fn => { timers.push(fn); return timers.length; },
       clearInterval: () => {},
-      Date: { now: () => NOW } };
+      Date: { now: () => now } };
     return { sandbox, slots, scripts, timers, listeners, localMap: sandbox.localStorage._map };
   }
   const runDirect = async (fx, code) => { vm.runInNewContext(code, fx.sandbox); await flush(); };
@@ -163,6 +163,12 @@ export async function testLoader(loader) {
   assert.equal(kids[2].async, true);
   assert.equal(clean.timers.length, 1, 'watcher started');
   console.log('PASS DIRECT clean environment injects the issued switch tag');
+
+  const manuallyOff = directFixture();
+  await runDirect(manuallyOff, variant('OFF', START, 0));
+  assert.equal(manuallyOff.slots.length, 0, 'MODE=OFF adds no ad slot');
+  assert.equal(manuallyOff.scripts.length, 0, 'MODE=OFF creates no external ad script');
+  console.log('PASS DIRECT manual shutdown with MODE=OFF');
 
   const blocked = async (label, fx, code = directCode) => {
     await runDirect(fx, code);
@@ -218,14 +224,16 @@ export async function testLoader(loader) {
   console.log('PASS DIRECT storage event removes the slot on cross-tab change');
 
   // ---------- Shipped configuration ----------
-  // Activation build: MODE=DIRECT with the approved window
-  // [2026-12-03 00:00 JST, 2026-12-17 00:00 JST). The fixture clock
-  // (2026-12-10) sits inside the window, so a clean environment loads.
+  // Activation build: MODE=DIRECT with no scheduled end. Test well beyond
+  // the former Jan 3 deadline so a stale expiry cannot pass unnoticed.
   const shipped = directFixture();
   await runDirect(shipped, loader);
   assert.equal(configuredMode, 'DIRECT', 'activation build ships DIRECT');
-  assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment inside the window');
-  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 1797433200000;'),
-    'shipped DIRECT window is the approved 2026-12-03..2026-12-17 JST window');
-  console.log('PASS actual configured loader (MODE=' + configuredMode + ', approved window)');
+  assert.equal(shipped.slots.length, 1, 'shipped loader loads in a clean environment');
+  assert.ok(loader.includes('const DIRECT_START = 1796223600000;') && loader.includes('const DIRECT_END = 0;'),
+    'shipped DIRECT configuration has a valid start and no scheduled end');
+  const longAfterFormerEnd = directFixture({ now: Date.parse('2027-06-20T00:00:00+09:00') });
+  await runDirect(longAfterFormerEnd, loader);
+  assert.equal(longAfterFormerEnd.slots.length, 1, 'shipped loader remains active well beyond the former deadline');
+  console.log('PASS actual configured loader (MODE=' + configuredMode + ', no scheduled end)');
 }
