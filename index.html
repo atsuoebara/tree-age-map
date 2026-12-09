@@ -4699,7 +4699,7 @@ const REPO = 'tree-age-map';
 const BRANCH = 'main';
 
 const APP_VERSION = '1.0';
-const APP_BUILD = '2026.12.09.08'; // Increment for each future index.html release.
+const APP_BUILD = '2026.12.09.09'; // Increment for each future index.html release.
 document.getElementById('appVersion').textContent =
   `Version ${APP_VERSION} ｜ Build ${APP_BUILD}`;
 
@@ -31324,12 +31324,15 @@ header #rrHeaderBrand .rrHeaderTaglineChunk { display:inline-block; }
   header #rrHeaderLogo { width:27px; height:27px; flex-basis:27px; }
   header #rrHeaderBrand { gap:4px; }
   #rrHeaderAccount { max-width:43%; }
+  #rrHeaderAccount #accountProfileArea { width:100%; }
+  #rrHeaderAccount #rrHeaderAccountActions { flex-wrap:wrap; justify-content:flex-end; }
 }
 
 /* Signed-in header: actual account controls (no duplicated names or buttons). */
 header #rrHeaderTopRow { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; min-width:0; }
 header #rrHeaderTopRow h1 { min-width:0; overflow-wrap:normal; }
 header #rrHeaderAccount[hidden] { display:none !important; }
+#rrHeaderAccount #rrHeaderAccountActions { flex-wrap:nowrap; }
 header.rrHasAccount #rrHeaderTopRow h1 { padding-right:0; }
 header.rrHasAccount #languageSwitch { position:static; width:max-content; max-width:100%; margin:7px 0 0 auto; }
 #rrHeaderAccount { min-width:0; flex:0 0 auto; max-width:48%; }
@@ -31357,7 +31360,7 @@ header.rrHasAccount #languageSwitch { position:static; width:max-content; max-wi
   #rrHeaderAccount #accountSettingsButton { padding:6px 7px; font-size:10px; }
 }
 </style>
-<script defer src="./header-account-placement.js?v=20261209-03"></script>
+<script defer src="./header-account-placement.js?v=20261209-04"></script>
 <!-- Duplicate homepage translation patch retired: index.html is canonical. -->
 <script defer src="/rr-admax.js?v=admax-20261203-03"></script>
 </body>
