@@ -8,7 +8,8 @@ for(const id of ['rrHeaderTopRow','rrHeaderBrand','rrHeaderBrandText','rrHeaderL
 const header=html.slice(html.indexOf('<header>'),html.indexOf('</header>')+9);
 assert.match(header,/<div id="rrHeaderBrand">[\s\S]*?<img id="rrHeaderLogo" src="\.\/icon\.PNG"[^>]*>[\s\S]*?<h1>/);
 assert.match(header,/<span class="rrBrandEnglish">Runner's Rings<\/span><span class="brandReading">（ランナーズリングス）<\/span>/);
-assert.match(header,/<div id="rrHeaderBrandText">[\s\S]*?<p class="rrHeaderTagline">走った記録ではなく、走った人生を残す。<\/p>/);
+assert.match(header,/<div id="rrHeaderBrandText">[\s\S]*?<p class="rrHeaderTagline"><span class="rrHeaderTaglineChunk">走った記録ではなく、<\/span><span class="rrHeaderTaglineChunk">走った人生を残す。<\/span><\/p>/);
+assert.match(html,/header #rrHeaderBrand \.rrHeaderTaglineChunk \{ display:inline-block; \}/);
 assert(header.indexOf('class="rrHeaderTagline"')<header.indexOf('id="rrHeaderAccount"'));
 assert(header.indexOf('id="rrHeaderLogo"')<header.indexOf('class="rrBrandEnglish"'));
 assert(header.indexOf('class="brandReading"')<header.indexOf('id="rrHeaderAccount"'));
