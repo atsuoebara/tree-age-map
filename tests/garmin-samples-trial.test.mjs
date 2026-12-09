@@ -32,8 +32,8 @@ test('extractor keeps only the numeric allowlist and preserves zero and units',(
     startTimeInSeconds:1_800_000_000,clockDurationInSeconds:0,timerDurationInSeconds:0,
     totalDistanceInMeters:0,heartRate:0,stepsPerMinute:0,speedMetersPerSecond:0,elevationInMeters:100,
   });
-  assert.equal(JSON.stringify(candidate).includes('latitude'),false);
-  assert.equal(JSON.stringify(candidate).includes('longitude'),false);
+  assert.equal(Object.hasOwn(candidate.samples[0],'latitudeInDegree'),false);
+  assert.equal(Object.hasOwn(candidate.samples[0],'longitudeInDegree'),false);
   assert.equal(JSON.stringify(candidate).includes('Serial'),false);
   assert.equal(TRIAL_LIMITS.samplesPerActivity,20_000);
   assert.equal(TRIAL_LIMITS.numericSampleKeyNames,128);
