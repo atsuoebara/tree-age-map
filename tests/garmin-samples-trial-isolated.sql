@@ -287,6 +287,18 @@ insert into garmin_private.rings_now_samples_trial(
 set role service_role;
 select public.garmin_worker_lease('cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
 reset role;
-do $$
-begin if exists(select 1 from garmin_private.rings_now_samples_trial where activity_id='expired-fixture') then raise exception 'expired data remains after worker cleanup'; end if; end $$;
+do $
+begin if exists(select 1 from garmin_private.rings_now_samples_trial where activity_id='expired-fixture') then raise exception 'expired data remains after worker cleanup'; end if; end $;
+
+-- The existing worker must keep working if the trial table is removed first.
+drop table garmin_private.rings_now_samples_trial;
+do $
+begin
+  if not public.garmin_worker_lease('dddddddd-dddd-4ddd-8ddd-dddddddddddd',false) then
+    raise exception 'worker lease failed after trial table removal';
+  end if;
+  if not public.garmin_worker_lease('dddddddd-dddd-4ddd-8ddd-dddddddddddd',true) then
+    raise exception 'worker lease release failed after trial table removal';
+  end if;
+end $;
 
