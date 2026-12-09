@@ -6,6 +6,8 @@ export const TRIAL_LIMITS = Object.freeze({
   samplesPerBatch: 80_000,
   bytesPerActivity: 2 * 1024 * 1024,
   totalBytes: 8 * 1024 * 1024,
+  numericSampleKeyNames: 128,
+  sampleObjectKeys: 256,
   sampleFields: Object.freeze([
     'startTimeInSeconds',
     'clockDurationInSeconds',
@@ -31,6 +33,18 @@ function extractOne(detail) {
   if (!outdoorRunTypes.has(summary.activityType) || summary.manual === true || summary.isParent === true) return null;
   if (!finite(summary.startTimeInSeconds) || summary.startTimeInSeconds <= 0) return null;
   if (detail.samples.length > TRIAL_LIMITS.samplesPerActivity) return null;
+  const numericSampleKeyNames = new Set();
+  for (const sample of detail.samples) {
+    if (!isRecord(sample)) continue;
+    const keys = Object.keys(sample);
+    if (keys.length > TRIAL_LIMITS.sampleObjectKeys) return null;
+    for (const key of keys) {
+      if (!finite(sample[key])) continue;
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)) return null;
+      numericSampleKeyNames.add(key);
+      if (numericSampleKeyNames.size > TRIAL_LIMITS.numericSampleKeyNames) return null;
+    }
+  }
   const rawActivityId = detail.activityId ?? summary.activityId ?? detail.summaryId;
   if (!['string', 'number'].includes(typeof rawActivityId)) return null;
   const activityId = String(rawActivityId);
@@ -62,6 +76,7 @@ function extractOne(detail) {
     deviceName: typeof summary.deviceName === 'string' ? summary.deviceName.slice(0, 80) : null,
     inputSampleCount: detail.samples.length,
     missingTimestampSampleCount: missingTimestamp,
+    numericSampleKeyNames: [...numericSampleKeyNames].sort(),
     samples,
   };
   const bytes = encoder.encode(JSON.stringify(candidate)).byteLength;
