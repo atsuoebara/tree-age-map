@@ -22,7 +22,8 @@ create table public.garmin_activity_inbox(
   user_id uuid not null, garmin_user_id text not null, summary_id text not null,
   connection_version uuid, unique(user_id,summary_id)
 );
-grant select on public.garmin_api_connections, public.garmin_activity_inbox to service_role;
+grant select,update on public.garmin_api_connections to service_role;
+grant select on public.garmin_activity_inbox to service_role;
 create function public.garmin_has_export(p_permissions jsonb) returns boolean
 language sql immutable security invoker as $$
   select coalesce(p_permissions @> '["ACTIVITY_EXPORT"]'::jsonb,false)
