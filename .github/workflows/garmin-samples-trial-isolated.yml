@@ -1,0 +1,38 @@
+name: Garmin Activity Details trial isolation
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/garmin-activity-push/index.ts'
+      - 'supabase/functions/garmin-activity-push/trial-extract.mjs'
+      - 'supabase/garmin-samples-trial.sql'
+      - 'tests/garmin-samples-trial*'
+      - '.github/workflows/garmin-samples-trial-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-trial:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extractor and handler contract tests
+        run: node --test tests/garmin-samples-trial.test.mjs
+      - name: Candidate SQL against isolated PostgreSQL
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/garmin-samples-trial-isolated.sql
+
