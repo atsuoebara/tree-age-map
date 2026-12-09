@@ -48,7 +48,7 @@ Atsuoの本人確認と追加同意を確認し、管理者だけが制御行を
 
 - `owner_user_id`：本人のRunner's Rings user ID
 - `connection_version`：現在のGarmin接続世代
-- `consented_at)：追加同意を得た時刻
+- `consented_at`：追加同意を得た時刻
 - `starts_at)、`expires_at)：同意後の試験期間（最大7日）
 - `recording_mode`：`smart` または `one_second`
 - `auto_pause_enabled`：本人が確認した設定
