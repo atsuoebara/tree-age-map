@@ -110,7 +110,13 @@ begin
     if jsonb_array_length(d->'numericSampleKeyNames') > 128 then continue; end if;
     if exists (
       select 1 from jsonb_array_elements(d->'numericSampleKeyNames') v
-      where jsonb_typeof(v) <> 'string' or v #>> '{}' !~ '^[A-Za-z][A-Za-z0-9_]{0,63}    if jsonb_array_length(d->'samples') not between 1 and 20000 then continue; end if;
+      where jsonb_typeof(v) <> 'string' or v #>> '{}' !~ '^[A-Za-z][A-Za-z0-9_]{0,63}$'
+    ) then continue; end if;
+    if (select count(*) from jsonb_array_elements(d->'numericSampleKeyNames')) <>
+       (select count(distinct value) from jsonb_array_elements_text(d->'numericSampleKeyNames') as k(value)) then continue; end if;
+    if exists (select 1 from jsonb_object_keys(d) as k(key_name)
+      where key_name <> all(array['garminUserId','summaryId','activityId','activityStartTimeInSeconds','activityType','deviceName','inputSampleCount','missingTimestampSampleCount','numericSampleKeyNames','samples'])) then continue; end if;
+    if jsonb_array_length(d->'samples') not between 1 and 20000 then continue; end if;
     aid := d->>'activityId';
     if length(aid) not between 1 and 256 or length(d->>'summaryId') not between 1 and 256
       or length(d->>'garminUserId') not between 1 and 256
