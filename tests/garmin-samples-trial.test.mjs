@@ -14,7 +14,7 @@ const detail = (overrides={}) => ({
   samples:[{
     startTimeInSeconds:1_800_000_000,clockDurationInSeconds:0,timerDurationInSeconds:0,
     totalDistanceInMeters:0,heartRate:0,stepsPerMinute:0,speedMetersPerSecond:0,elevationInMeters:100,
-    latitudeInDegree:35.6,longitudeInDegree:139.1,deviceSerialNumber:'discard-me',
+    latitudeInDegree:35.6,longitudeInDegree:139.1,deviceSerialNumber:'discard-me',cadencePerMinute:175,
   }], ...overrides,
 });
 
@@ -22,6 +22,12 @@ test('extractor keeps only the numeric allowlist and preserves zero and units',(
   const [candidate]=extractGarminTrialCandidates([detail()]);
   assert.equal(candidate.activityStartTimeInSeconds,1_800_000_000);
   assert.equal(candidate.deviceName,'Forerunner fixture');
+  assert.ok(candidate.numericSampleKeyNames.includes('totalDistanceInMeters'));
+  assert.ok(candidate.numericSampleKeyNames.includes('stepsPerMinute'));
+  assert.ok(candidate.numericSampleKeyNames.includes('latitudeInDegree'));
+  assert.ok(candidate.numericSampleKeyNames.includes('cadencePerMinute'));
+  assert.equal(candidate.samples[0].cadencePerMinute,undefined);
+  assert.equal(JSON.stringify(candidate).includes('"cadencePerMinute":175'),false);
   assert.deepEqual(candidate.samples[0],{
     startTimeInSeconds:1_800_000_000,clockDurationInSeconds:0,timerDurationInSeconds:0,
     totalDistanceInMeters:0,heartRate:0,stepsPerMinute:0,speedMetersPerSecond:0,elevationInMeters:100,
@@ -30,6 +36,16 @@ test('extractor keeps only the numeric allowlist and preserves zero and units',(
   assert.equal(JSON.stringify(candidate).includes('longitude'),false);
   assert.equal(JSON.stringify(candidate).includes('Serial'),false);
   assert.equal(TRIAL_LIMITS.samplesPerActivity,20_000);
+  assert.equal(TRIAL_LIMITS.numericSampleKeyNames,128);
+});
+
+test('too many or unsafe numeric field names reject the candidate',()=>{
+  const tooMany=detail({samples:[Object.fromEntries([
+    ['startTimeInSeconds',1_800_000_000],...Array.from({length:128},(_,i)=>[`field${i}`,i]),
+  ])]});
+  assert.deepEqual(extractGarminTrialCandidates([tooMany]),[]);
+  const unsafe=detail({samples:[{'bad-key':1,startTimeInSeconds:1_800_000_000}]});
+  assert.deepEqual(extractGarminTrialCandidates([unsafe]),[]);
 });
 
 test('missing sample timestamps are counted and dropped; no synthetic values are created',()=>{
@@ -110,6 +126,9 @@ test('candidate SQL is OFF by default, private, bounded, service-only, and reche
   assert.match(sql,/inbox\.connection_version is distinct from conn\.connection_version/);
   assert.match(sql,/on conflict \(user_id,activity_id\) do nothing/);
   assert.match(sql,/delete from garmin_private\.rings_now_samples_trial where expires_at <= clock_timestamp\(\)/i);
+  assert.match(sql,/numeric_sample_key_names jsonb not null/i);
+  assert.match(sql,/numericSampleKeyNames/);
+  assert.match(sql,/pg_column_size\(d\)/i);
   assert.match(sql,/grant execute on function public\.garmin_store_samples_trial\(uuid,jsonb\) to service_role/i);
   assert.match(sql,/grant execute on function public\.garmin_samples_trial_enabled\(uuid\) to service_role/i);
   const isolated=source('tests/garmin-samples-trial-isolated.sql');
