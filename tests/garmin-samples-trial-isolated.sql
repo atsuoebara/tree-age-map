@@ -131,6 +131,7 @@ begin
     'garminUserId','garmin-owner','summaryId','summary-1','activityId','activity-1',
     'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,
     'activityType','RUNNING','deviceName','Fixture Forerunner',
+    'numericSampleKeyNames',jsonb_build_array('startTimeInSeconds','totalDistanceInMeters','heartRate','stepsPerMinute','latitudeInDegree','alternateCadenceMetric'),
     'inputSampleCount',1,'missingTimestampSampleCount',0,
     'samples',jsonb_build_array(jsonb_build_object(
       'startTimeInSeconds',extract(epoch from now())::bigint-10,
@@ -152,6 +153,13 @@ begin
   if result <> 1 then raise exception 'valid owner sample did not save: %',result; end if;
   select samples into saved from garmin_private.rings_now_samples_trial where activity_id='activity-1';
   if saved::text like '%latitude%' or saved::text like '%longitude%' then raise exception 'GPS was stored'; end if;
+  if (select numeric_sample_key_names ? 'alternateCadenceMetric' and numeric_sample_key_names ? 'latitudeInDegree'
+      from garmin_private.rings_now_samples_trial where activity_id='activity-1') is not true then
+    raise exception 'numeric field names were not retained';
+  end if;
+  if (select samples::text like '%alternateCadenceMetric%' from garmin_private.rings_now_samples_trial where activity_id='activity-1') then
+    raise exception 'unknown numeric value or key entered sample payload';
+  end if;
   if (select recording_mode from garmin_private.rings_now_samples_trial where activity_id='activity-1') <> 'smart'
     or (select auto_pause_enabled from garmin_private.rings_now_samples_trial where activity_id='activity-1') then
     raise exception 'recording settings missing';
@@ -168,7 +176,7 @@ declare f jsonb; n integer; original_version uuid;
 begin
   f:=jsonb_build_array(jsonb_build_object(
     'garminUserId','garmin-owner','summaryId','summary-disabled','activityId','activity-disabled',
-    'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,'activityType','RUNNING',
+    'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,'activityType','RUNNING','numericSampleKeyNames',jsonb_build_array('startTimeInSeconds'),
     'inputSampleCount',1,'missingTimestampSampleCount',0,
     'samples',jsonb_build_array(jsonb_build_object('startTimeInSeconds',extract(epoch from now())::bigint-10))
   ));
@@ -212,7 +220,7 @@ begin
   select jsonb_agg(jsonb_build_object(
     'garminUserId','garmin-owner','summaryId','summary-'||i,'activityId','activity-'||i,
     'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,
-    'activityType','RUNNING','inputSampleCount',1,'missingTimestampSampleCount',0,
+    'activityType','RUNNING','numericSampleKeyNames',jsonb_build_array('startTimeInSeconds'),'inputSampleCount',1,'missingTimestampSampleCount',0,
     'samples',jsonb_build_array(jsonb_build_object('startTimeInSeconds',extract(epoch from now())::bigint-10))
   )) into fixtures from generate_series(2,6) i;
   n := public.garmin_store_samples_trial('11111111-1111-4111-8111-111111111111',fixtures);
@@ -233,7 +241,7 @@ declare f jsonb;
 begin
   f:=jsonb_build_array(jsonb_build_object(
     'garminUserId','garmin-owner','summaryId','summary-old','activityId','stale-generation',
-    'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,'activityType','RUNNING',
+    'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,'activityType','RUNNING','numericSampleKeyNames',jsonb_build_array('startTimeInSeconds'),
     'inputSampleCount',1,'missingTimestampSampleCount',0,
     'samples',jsonb_build_array(jsonb_build_object('startTimeInSeconds',extract(epoch from now())::bigint-10))
   ));
@@ -251,7 +259,7 @@ declare f jsonb;
 begin
   f:=jsonb_build_array(jsonb_build_object(
     'garminUserId','garmin-owner','summaryId','summary-old','activityId','stale-receipt',
-    'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,'activityType','RUNNING',
+    'activityStartTimeInSeconds',extract(epoch from now())::bigint-10,'activityType','RUNNING','numericSampleKeyNames',jsonb_build_array('startTimeInSeconds'),
     'inputSampleCount',1,'missingTimestampSampleCount',0,
     'samples',jsonb_build_array(jsonb_build_object('startTimeInSeconds',extract(epoch from now())::bigint-10))
   ));
