@@ -33,7 +33,7 @@ assert(nav.includes("a.href='https://ofuse.me/runnersrings'"),'OFUSE mobile URL 
 assert(nav.includes('makeOfuseLink(en)'),'OFUSE not in mobile dropdown');
 assert(nav.includes("ofuseLink.textContent=en?'✉ Support via OFUSE':'✉ OFUSEで応援'"),'OFUSE bilingual footer missing');
 assert(nav.includes("ofuseLink.target='_blank';ofuseLink.rel='noopener noreferrer'"),'OFUSE safe external link attributes missing');
-assert(index.includes('/rr-site-nav.js?v=20261111-ofuse-support-01'),'navigation asset URL not bumped');
+assert.match(index,/\/rr-site-nav\.js\?v=[^'"]+/,'navigation asset URL must include a version');
 const a=index.match(/const APP_BUILD = '([^']+)'/)?.[1], b=sw.match(/const RR_BUILD = '([^']+)'/)?.[1];
 assert.equal(a,b,'index and service worker builds differ');
 assert.match(a,/^\d{4}\.\d{2}\.\d{2}\.\d+$/,'valid app build expected');

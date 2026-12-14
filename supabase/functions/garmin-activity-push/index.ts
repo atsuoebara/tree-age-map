@@ -1,3 +1,4 @@
+import {scheduleGarminTrial} from './trial-extract.mjs';
 // Activity API 2.0 sections 3, 4, 6.3: Starter Push; no Ping/Pull or backfill.
 // Never log URLs, payloads, provider tokens or secrets.
 const allowedKinds=new Set(['RUNNING','INDOOR_RUNNING','OBSTACLE_RUN','STREET_RUNNING','TRACK_RUNNING','TRAIL_RUNNING','TREADMILL_RUNNING','ULTRA_RUN','VIRTUAL_RUN']);
@@ -57,7 +58,17 @@ async function enqueue(body) {
   const hints=[...(body.deregistrations||[]),...(body.userPermissionsChange||[])];
   if(hints.some(d=>!d||typeof d.userId!=='string'||!d.userId.length||d.userId.length>256))throw Error('invalid lifecycle hint');
   if(hints.length)await rpc('garmin_invalidate_permissions',{p_user_ids:[...new Set(hints.map(d=>d.userId))]});
-  if(body.activityDetails)await rpc('garmin_receive_details',{p_details:body.activityDetails.map(sanitized)});
+  if(body.activityDetails) {
+    await rpc('garmin_receive_details',{p_details:body.activityDetails.map(sanitized)});
+    // OFF by default. The separate DB control remains the immediate stop switch.
+    const trialOwner=env('RR_GARMIN_SAMPLES_TRIAL_OWNER_ID');
+    if(env('RR_GARMIN_SAMPLES_TRIAL_HANDLER_ENABLED')==='true'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trialOwner)) scheduleGarminTrial(body.activityDetails,{
+      enabled:true,
+      waitUntil:task=>EdgeRuntime.waitUntil(task),
+      preflight:async()=>await rpc('garmin_samples_trial_enabled',{p_expected_owner:trialOwner})===true,
+      store:candidates=>rpc('garmin_store_samples_trial',{p_expected_owner:trialOwner,p_details:candidates})
+    });
+  }
 }
 const encoder=new TextEncoder();
 const b64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -178,3 +189,4 @@ Deno.serve(async req=>{
   EdgeRuntime.waitUntil(drain().catch(()=>console.error('garmin worker unavailable')));
   return response(200,'OK');
 });
+

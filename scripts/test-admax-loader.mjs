@@ -116,7 +116,7 @@ export async function testLoader(loader) {
     local = { 'runners-rings-language': 'ja', 'RunnerRingsMapViewMode': 'rings', 'RunnerRingsImportIntroSeen': '1', 'RunnerRingsMapPrivacySeen': '1' },
     session = { 'runner-rings-splash-shown': '1', 'rr-language-return-monthly': '{}' },
     cookie = '_ga=GA1.1.1; _ga_CX6V4G2ML5=GS1.1.1',
-    cachesList = ['rr-static-2026.12.07.03'],
+    cachesList = ['rr-static-2026.12.14.01'],
     idb = idbStub() } = {}) {
     const slots = [], scripts = [], timers = [], listeners = {};
     const body = { appendChild(node) { slots.push(node); } };

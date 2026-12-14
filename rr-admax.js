@@ -1,5 +1,5 @@
 /* Runner's Rings: central advertising gate (common loader).
-   Loader version: admax-20261208-01 (must match scripts/prepare-admax-pages.mjs
+   Loader version: admax-20261214-01 (must match scripts/prepare-admax-pages.mjs
    and scripts/generate-journal.mjs).
 
    Modes (exactly one; change only via a reviewed change plus a version bump):

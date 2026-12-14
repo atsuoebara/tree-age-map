@@ -390,5 +390,25 @@
   "journal-20261206-121105-e976b6de": {
     "status": "ready",
     "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/113/ed0f2634-40bc-40ae-8340-177d0fae26fc.png"
+  },
+  "journal-20261208-211750-ba305beb": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/114/0bc02e11-6e53-445e-b3f5-b129ba978b69.png"
+  },
+  "journal-20261209-224150-9db8e02e": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/115/abd7efd3-e587-4bb5-9a35-1a839d127bbd.png"
+  },
+  "journal-20261210-074414-01f5a853": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/116/dded58a1-96fb-426f-b7c4-b21bd47660e6.png"
+  },
+  "journal-20261210-111353-e264d294": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/117/0cc2b7ea-4064-41b2-a3db-922a496b9751.png"
+  },
+  "journal-20261213-111209-03055109": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/118/d226094a-9d47-4c23-8d0a-1948de34689b.png"
   }
 }
