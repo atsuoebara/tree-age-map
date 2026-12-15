@@ -71,7 +71,7 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
 
 - Supabaseの対象が project ref `fhwvntpzwyenendhcgbw`（runners-rings）であることを、実行者と監査者が画面上で相互確認します。確認済みの読み取り情報ではACTIVE、ap-northeast-2、Postgres 17.6でした。実行日に再確認し、異なれば中止します。
 - `public.runs` の `id bigint`、`user_id uuid`、`route jsonb`、`deleted_at timestamptz` を含む必要列、型、NULL条件を再確認します。現在読み取り確認済みですが、実行直前に再取得します。
-- 4つの `umbrella_sky_*` テーブル名、8つの関数名・シグネチャ、2つの索引名が未使用であることを確認します。1つでも既存なら自動上書き・`IF NOT EXISTS` 任せにせず、中止して差分監査します。既存の部分適用がないことも確認します。
+- 4つの `umbrella_sky_*` テーブル名と8つの関数名・シグネチャが未使用であることを確認します。1つでも既存なら自動上書き・`IF NOT EXISTS` 任せにせず、中止して差分監査します。`runs_umbrella_sky_refresh_idx` は前節の規則に従い、完全一致かつ有効なら完了済みとしてスキップ、存在しなければ作成、無効・不一致なら中止します。`umbrella_sky_cells_viewport_idx` は対象テーブルが新規であるため未作成を確認し、同名オブジェクトがあれば中止します。既存の部分適用がないことも確認します。
 - `anon` と `authenticated` ロールが存在すること、`public.runs` のRLS設定・ポリシー・権限が現在の状態と同じであることを記録します。
 - `umbrella-sky-setup.sql` が現在のmainにある版と一致し、変更範囲がこの計画の範囲だけであることを確認します。
 
