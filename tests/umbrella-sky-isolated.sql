@@ -23,16 +23,15 @@ CREATE TABLE public.runs (
 INSERT INTO auth.users(id) VALUES
   ('00000000-0000-0000-0000-000000000001'),
   ('00000000-0000-0000-0000-000000000002'),
-  ('00000000-0000-0000-0000-000000000003');
+  ('00000000-0000-0000-0000-000000000003'),
+  ('00000000-0000-0000-0000-000000000004');
 
 INSERT INTO public.runs(user_id, route) VALUES
   ('00000000-0000-0000-0000-000000000001', '[[35.0,139.0],[35.0,139.0]]'::jsonb),
   ('00000000-0000-0000-0000-000000000002', '[[35.0,139.0],[35.0,139.0]]'::jsonb);
 
--- A database role without the authenticated grant cannot read the shared map.
+-- An unauthenticated database role, with no JWT claims, cannot read the shared map.
 SET ROLE anon;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
-SELECT set_config('request.jwt.claims', '{"is_anonymous":false}', false);
 DO $test$
 DECLARE rejected boolean := false;
 BEGIN
@@ -112,6 +111,21 @@ END
 $test$;
 RESET ROLE;
 
+-- A's own-profile RPC never returns B's profile, even while B is sharing.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+SELECT set_config('request.jwt.claims', '{"is_anonymous":false}', false);
+DO $test$
+DECLARE n integer; nickname_value text;
+BEGIN
+  SELECT count(*), min(nickname) INTO n,nickname_value FROM public.get_my_umbrella_sky_profile();
+  IF n <> 1 OR nickname_value <> 'Atsuo-A' THEN
+    RAISE EXCEPTION 'owner profile lookup crossed to another uid: %, %', n,nickname_value;
+  END IF;
+END
+$test$;
+RESET ROLE;
+
 -- A can stop sharing without affecting B; stopping removes A's profile and cells.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
@@ -153,21 +167,27 @@ END
 $test$;
 RESET ROLE;
 
--- Withdrawal during a 10-run staged refresh clears staging, job, profile, and visible cells.
+-- C's 12 synthetic runs require two pages: 10 then 2, with the second page completing.
 INSERT INTO public.runs(user_id, route)
 SELECT '00000000-0000-0000-0000-000000000003', '[[35.0,139.0]]'::jsonb
-FROM generate_series(1,10);
+FROM generate_series(1,12);
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
 SELECT set_config('request.jwt.claims', '{"is_anonymous":false}', false);
 DO $test$
-DECLARE result jsonb;
+DECLARE result jsonb; n integer;
 BEGIN
   PERFORM public.enable_umbrella_sky('Runner-C', '#39c88a', true);
   result := public.process_my_umbrella_sky_refresh();
   IF result->>'done' <> 'false' OR result->>'processed' <> '10' THEN
-    RAISE EXCEPTION 'expected a staged 10-run refresh, got %', result;
+    RAISE EXCEPTION 'first page was not bounded to 10 runs: %', result;
   END IF;
+  result := public.process_my_umbrella_sky_refresh();
+  IF result->>'done' <> 'true' OR result->>'processed' <> '2' THEN
+    RAISE EXCEPTION 'second page did not complete the 12-run refresh: %', result;
+  END IF;
+  SELECT count(*) INTO n FROM public.get_umbrella_sky_points(30,40,130,140);
+  IF n <> 1 THEN RAISE EXCEPTION 'completed multi-page refresh should show one deduplicated cell, got %', n; END IF;
 END
 $test$;
 SELECT public.disable_umbrella_sky();
@@ -178,9 +198,39 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.umbrella_sky_cells WHERE user_id='00000000-0000-0000-0000-000000000003')
      OR EXISTS (SELECT 1 FROM public.umbrella_sky_refresh_jobs WHERE user_id='00000000-0000-0000-0000-000000000003')
      OR EXISTS (SELECT 1 FROM public.umbrella_sky_staging_cells WHERE user_id='00000000-0000-0000-0000-000000000003') THEN
-    RAISE EXCEPTION 'withdrawal during refresh left shared state behind';
+    RAISE EXCEPTION 'completed refresh withdrawal left shared state behind';
   END IF;
 END
 $test$;
 
-\echo 'PASS: anonymous rejection, opt-in display, per-participant cell deduplication, and complete withdrawal'
+-- D stops after the first full page; withdrawal must clear the still-pending job and staging rows.
+INSERT INTO public.runs(user_id, route)
+SELECT '00000000-0000-0000-0000-000000000004', '[[35.0,139.0]]'::jsonb
+FROM generate_series(1,10);
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+SELECT set_config('request.jwt.claims', '{"is_anonymous":false}', false);
+DO $test$
+DECLARE result jsonb;
+BEGIN
+  PERFORM public.enable_umbrella_sky('Runner-D', '#ffb027', true);
+  result := public.process_my_umbrella_sky_refresh();
+  IF result->>'done' <> 'false' OR result->>'processed' <> '10' THEN
+    RAISE EXCEPTION 'expected a pending 10-run page before stop, got %', result;
+  END IF;
+END
+$test$;
+SELECT public.disable_umbrella_sky();
+RESET ROLE;
+DO $test$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.umbrella_sky_profiles WHERE user_id='00000000-0000-0000-0000-000000000004')
+     OR EXISTS (SELECT 1 FROM public.umbrella_sky_cells WHERE user_id='00000000-0000-0000-0000-000000000004')
+     OR EXISTS (SELECT 1 FROM public.umbrella_sky_refresh_jobs WHERE user_id='00000000-0000-0000-0000-000000000004')
+     OR EXISTS (SELECT 1 FROM public.umbrella_sky_staging_cells WHERE user_id='00000000-0000-0000-0000-000000000004') THEN
+    RAISE EXCEPTION 'withdrawal during pending refresh left shared state behind';
+  END IF;
+END
+$test$;
+
+\echo 'PASS: unauthenticated and anonymous-auth rejection, uid isolation, opt-in display, cell deduplication, two-page completion, and stop cleanup'
