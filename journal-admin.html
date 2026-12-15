@@ -121,6 +121,7 @@
             <option value="rings-people">Rings People（インタビュー）</option>
             <option value="gps-art">GPSアート</option>
             <option value="discovery">今週の発見</option>
+            <option value="running">ランニング</option>
             <option value="other">その他</option>
           </select>
         </div>
@@ -370,7 +371,7 @@
       for (const [field, value] of found) $(field).value = value;
       const categoryText = found.get('category') || '';
       const categoryMap = { '開発日記':'development', '世界のランナー':'runner', 'Rings People':'rings-people', 'インタビュー':'rings-people',
-        'GPSアート':'gps-art', '今週の発見':'discovery', 'その他':'other' };
+        'GPSアート':'gps-art', '今週の発見':'discovery', 'ランニング':'running', 'Running':'running', 'その他':'other' };
       if (categoryText) {
         const category = categoryMap[categoryText.split(/[\\r\\n]/)[0].trim()] || categoryText.trim();
         if ([...$('category').options].some(option => option.value === category)) $('category').value = category;
