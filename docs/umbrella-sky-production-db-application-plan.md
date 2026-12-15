@@ -115,7 +115,7 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
 2. 実ランを所有するAtsuoの通常アカウントAを使います。適用前にAにUmbrellaプロフィールがないことを確認します。既存プロフィールがあれば上書き・削除を避けて中止し、別判断を得ます。新規プロフィールのニックネームはテスト用、個人を特定する情報なしとし、上記の全ログイン利用者への可視性を含めて明示同意を得た場合だけONにします。匿名用または通常ログインの別アカウントBを、5,636件測定に流用しません。
 3. 5,636件ならRPCは最大10ランずつ処理するため、563回×10件と最後の6件、計564回のprocess呼出しで完了する想定です。開始RPCから最後のprocess応答までの実時間、各応答の成功・processed件数・done状態、エラー・再試行・総所要時間を記録します。座標や点の一覧は記録しません。実件数が異なれば `ceil(N/10)` 回を基準にし、10の倍数の場合は終端確認の0件呼出しを含む場合があります。
 4. 地図の点表示、同一区画がユーザーごとに1点に統合されること、別ログインユーザーBからの表示を確認します。これは公開対象の確認でもあります。意図しない位置表示、エラー、長時間化があれば直ちに停止操作へ進みます。
-5. 同じ本人から `disable_umbrella_sky()` を実行し、共有点が地図から消え、profiles / cells / refresh_jobs / staging_cells のAの行がすべて0件であることを確認します。直接テーブル参照が拒否されるため、ゼロ件確認は管理者SQLの件数照会を監査者が行うか、認可済みの安全な確認手段で行い、ユーザーのラン経路は取得しません。
+5. 初回更新が完了するとAの点が表示され、共有停止が完了するまでログイン利用者全員から見える状態になります。測定後、同じ本人から `disable_umbrella_sky()` を実行し、共有点が地図から消え、profiles / cells / refresh_jobs / staging_cells のAの行がすべて0件であることを確認します。直接テーブル参照が拒否されるため、ゼロ件確認は管理者SQLの件数照会を監査者が行うか、認可済みの安全な確認手段で行い、ユーザーのラン経路は取得しません。
 6. 失敗・タブ終了・通信断でもテストを打ち切ったら、本人セッションから `disable_umbrella_sky()` を再実行します。削除確認が取れるまで、次の作業や入口追加へ進みません。
 
 一時テストアカウントBを作成した場合は、BのUmbrella行が0件であることを確認してからAuthユーザーを削除します。実ラン履歴は追加・編集・削除しません。AtsuoのアカウントAは、適用前にプロフィールがないことを確認できた場合だけ一時使用し、OFF後に全機能行が0件であることを確認します。表示中に第三者が保存した内容までは消去できません。
@@ -126,8 +126,8 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
 |---|---|---|
 | 部分索引の作成に失敗 | 無効な当該索引 | 作成処理終了を確認。定義と状態を確認し、監査承認後に当該索引だけを単独の `DROP INDEX CONCURRENTLY` で削除。カタログで同名索引が消えたことを確認。原因が解決するまで再試行しない |
 | 部分索引成功後、機能SQLのトランザクション失敗 | 有効な新しい部分索引のみ | 機能テーブル・関数が残っていないことを読み取り確認。再試行しないなら、監査・実行承認後に単独の `DROP INDEX CONCURRENTLY` で戻す |
-| 機能SQLコミット後、検証失敗 | 4機能テーブル、関数、権限、runs部分索引 | まず公開RPCを止め、進行中RPCが終わるのを待つ。参加者データを確認・削除してから、下記のロールバックSQLを実行 |
-| 実データ共有後に検証失敗 | 参加者のプロフィール、点、staging、job | 直ちにRPC停止。Atsuo本人が `disable_umbrella_sky()` を実行し、全4テーブルのA行0件を管理者読み取りで確認。第三者が保存した表示内容は取り消せない |
+| 機能SQLコミット後、検証失敗 | 4機能テーブル、関数、権限、runs部分索引 | まず公開RPCを止め、進行中RPCが終わるのを待つ。参加者UIDを棚卸しし、事前許可したテスト用UID以外があればデータを消さず停止。テスト用UIDだけの場合に限り、そのUIDのデータを消してからロールバック |
+| 実データ共有後に検証失敗 | 参加者のプロフィール、点、staging、job | 直ちにRPC停止し、UIDを棚卸し。本人以外の参加者が1人でもいれば削除せず停止し、別途対応を決める。第三者が保存した表示内容は取り消せない |
 | DB自体または無関係データに障害 | 復元点以後の変更を含む可能性 | 通常ロールバックに全体復元を使わない。Supabase復旧手順と損失範囲を別途判断 |
 
 機能SQLを1トランザクションで適用している途中の失敗は一括ロールバックします。先行したCONCURRENTLY索引は別扱いで残ります。`public.runs` の行データを変更するSQLはなく、runsとランキングの通常データを戻す作業はありません。
@@ -145,18 +145,32 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
    REVOKE EXECUTE ON FUNCTION public.get_umbrella_sky_points(double precision,double precision,double precision,double precision) FROM authenticated;
    COMMIT;
    ```
-   実行中RPCが終了したことを確認して次へ進みます。
-2. 機能データを消去し、0件確認します。通常は参加者本人の停止RPCが先ですが、RPC停止後または停止RPCが使えないロールバックでは、DB管理者が次を1トランザクションで実行します。
+   実行中RPCが終了したことを確認します。停止後は利用者本人もRPCで停止できなくなるため、ここから先はUID棚卸しを先に行います。
+2. 次の読み取り専用SQLで4テーブルのUIDごとの行数だけを確認します。経路や座標は読みません。実測開始前に非公開の作業記録へ登録したテスト用UIDの許可リストと照合します。
+   ```sql
+   WITH feature_rows AS (
+     SELECT user_id FROM public.umbrella_sky_profiles
+     UNION ALL SELECT user_id FROM public.umbrella_sky_cells
+     UNION ALL SELECT user_id FROM public.umbrella_sky_refresh_jobs
+     UNION ALL SELECT user_id FROM public.umbrella_sky_staging_cells
+   )
+   SELECT user_id, count(*) AS feature_row_count
+   FROM feature_rows
+   GROUP BY user_id
+   ORDER BY user_id;
+   ```
+   **許可リスト外のUID、判別できないUID、または想定外の参加者が1つでもあれば、ここで停止します。** 参加者の行を削除せず、4テーブル・関数・索引も削除しません。RPCは停止したままデータを保持し、むせとAtsuoが参加者への対応・データ扱いを別途決めます。第三者が表示中に保存した点は、どの削除手順でも取り戻せません。
+3. 棚卸し結果が許可リストのテスト用UIDだけと確認できた場合に限り、そのUIDだけを条件に削除します。TEST_UID_1等は実測前に許可リストへ記録した正確なUUIDに置き換えます。全ユーザー一括削除やUID条件のないDELETEは禁止です。
    ```sql
    BEGIN;
-   DELETE FROM public.umbrella_sky_staging_cells;
-   DELETE FROM public.umbrella_sky_refresh_jobs;
-   DELETE FROM public.umbrella_sky_cells;
-   DELETE FROM public.umbrella_sky_profiles;
+   DELETE FROM public.umbrella_sky_staging_cells WHERE user_id IN ('TEST_UID_1'::uuid);
+   DELETE FROM public.umbrella_sky_refresh_jobs WHERE user_id IN ('TEST_UID_1'::uuid);
+   DELETE FROM public.umbrella_sky_cells WHERE user_id IN ('TEST_UID_1'::uuid);
+   DELETE FROM public.umbrella_sky_profiles WHERE user_id IN ('TEST_UID_1'::uuid);
    COMMIT;
    ```
-   その後、各テーブルの件数が0であることを確認します。点データを削除しても第三者が保存した表示は消せません。
-3. 機能オブジェクトを次の順で削除します。依存エラーが出た場合は `CASCADE` を付けず中止します。
+   複数の許可済みテストUIDがある場合だけ、各UUIDを明示してリストに加えます。4テーブルすべてで許可リストUIDの行が0件であることを確認します。異なるUIDの行が残る場合は削除やテーブル削除へ進みません。
+4. 参加者行がないことを再確認した後に限り、機能オブジェクトを次の順で削除します。依存エラーが出た場合は CASCADE を付けず中止します。
    ```sql
    BEGIN;
    DROP FUNCTION IF EXISTS public.start_my_umbrella_sky_refresh();
@@ -174,7 +188,7 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
    COMMIT;
    ```
    `umbrella_sky_cells_viewport_idx` はcellsテーブルとともに削除されます。独立して削除しません。
-4. runs部分索引は別途、psql Session poolerのautocommitセッションから `DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;` を単独実行し、名前が消えたことを確認します。
+5. runs部分索引は別途、psql Session poolerのautocommitセッションから `DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;` を単独実行し、名前が消えたことを確認します。
 5. カタログで4テーブル・8関数・両索引がなく、runsの列・RLS・既存ポリシー・既存索引に変更がないことを確認し、既存ラン/ランキングの読み取りスモークを再実施します。
 
 バックアップ全体復元は無関係な変更まで巻き戻す可能性があり、障害復旧としてのみ扱います。今回の機能オブジェクトだけを戻す通常手順では使いません。
