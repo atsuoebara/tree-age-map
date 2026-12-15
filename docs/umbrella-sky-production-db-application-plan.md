@@ -1,7 +1,7 @@
 # Rings Umbrella Sky 本番DB適用手順案
 
-> **状態：監査・承認待ち。実行禁止。**  
-> この文書は手順案です。むせの監査とAtsuoの明示承認が揃うまで、本番DBへのSQL実行、共有ON、アプリ入口の追加を行いません。承認後も、実行対象のSQL・プロジェクト・タイミングを再確認します。追加費用は発生させません。
+> **状態：監査条件付き合格・修正待ち。実行禁止。**  
+> むせの監査で6点の修正指摘があり、この改訂版は再監査待ちです。再監査合格とAtsuoの本番適用判断が揃うまで、本番DBへのSQL実行、共有ON、アプリ入口の追加を行いません。追加費用は発生させません。
 
 ## 1. 現在の段階
 
@@ -25,7 +25,7 @@
 
 ### 1. runs 部分索引（単独ステートメント）
 
-SQLファイル先頭の **6〜8行だけ**を、次のSQLに置き換えて単独実行します。インデックスが既に存在し、その定義が完全一致して有効なら実行を省略します。
+SQLファイル先頭の **6〜8行だけ**を、次のSQLに置き換えて実行します。再実行の衝突を避けるため、このSQLに `IF NOT EXISTS` は付けません。
 
 ```sql
 CREATE INDEX CONCURRENTLY runs_umbrella_sky_refresh_idx
@@ -33,19 +33,23 @@ CREATE INDEX CONCURRENTLY runs_umbrella_sky_refresh_idx
   WHERE deleted_at IS NULL;
 ```
 
-- `BEGIN` / `COMMIT` の中で実行しません。SQL Editorで単独実行・自動コミットされることを事前に確認できない場合はそこで中止し、承認済みの接続手順を別途用意します。
-- 同名インデックスがあるだけでは「適用済み」と判定しません。定義・述語・列順・有効状態を照合します。名前だけを見て `IF NOT EXISTS` で通過させないでください。
-- 実行後、`pg_index.indisvalid` と `indisready`、`pg_get_indexdef()`、部分条件 `pg_get_expr(indpred, indrelid)` が期待どおりか確認します。
+**実行接続：** Supabase Dashboardの対象Projectで **Connect → Session pooler → psql** に表示される接続先を使い、`psql` の対話セッションから実行します。パスワードを接続文字列・シェル履歴・PR・ログに書かず、psqlのパスワード入力に渡します。SSLを有効にし、`ON_ERROR_STOP` を有効にして、自動コミットの状態（psql既定のautocommit、未実行の `BEGIN` がないこと）を確認します。DashboardのSQL Editor、migration/CLIでのトランザクション適用、Transaction poolerはこの索引の実行経路として使いません。接続先を特定できない、Session poolerで接続できない、またはautocommitであると確認できない場合は、試行錯誤せず中止して接続手順を監査し直します。
 
-PostgreSQLの `CREATE INDEX CONCURRENTLY` は通常の読み書きをブロックするテーブルロックを避けますが、通常作成より時間がかかり、複数回の走査と既存トランザクション待ちが発生し得ます。トランザクションブロック内では実行できません。失敗すると無効なインデックスが残ることがあるため、状態確認が必要です（[PostgreSQL 17 CREATE INDEX](https://www.postgresql.org/docs/17/sql-createindex.html)）。
+**存在確認と再試行規則（この規則だけを使う）：**
 
-**失敗時の無効インデックス処理：** ビルド中の処理が終了したことを確認し、カタログと `pg_stat_progress_create_index` / `pg_stat_activity` を確認します。無効な当該インデックスだけを削除する場合は、別の単独ステートメントで次を実行し、削除を確認してから再試行を判断します。
+1. 実行直前に同名索引をカタログで確認します。
+2. 同名索引がなく、過去の作成処理も動いていないと確認できた場合だけ、上の `CREATE INDEX CONCURRENTLY` を実行します。
+3. 同名索引があり、列順・述語・対象表が完全一致し、`indisvalid=true` かつ `indisready=true` なら、このステップは完了済みとしてスキップします。
+4. 同名索引が無効、または定義が異なる場合は、作成を試さず中止します。現在の作成処理が終了したことを確認し、監査承認を得て当該索引だけを単独で削除し、カタログ上で名前が完全に消えたことを確認してから、改めて2に戻ります。別定義の索引を無断削除しません。
+5. 作成失敗後は `pg_stat_progress_create_index` / `pg_stat_activity` で処理が終了したことを確認します。無効な索引が残っていれば、原因（負荷、容量、接続切断等）を記録して解消し、承認後にのみ削除・再試行します。
+
+当該索引を削除するときは、psqlの同じくautocommitのSession pooler接続から、次の1文だけを実行します。
 
 ```sql
 DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;
 ```
 
-この削除もトランザクション内では実行しません。既存の別インデックスは削除しません。原因・負荷・空き容量が解消するまでは再試行しません。
+作成・削除のどちらも `BEGIN` / `COMMIT` の中で実行しません。PostgreSQLの `CREATE INDEX CONCURRENTLY` は通常の読み書きをブロックするテーブルロックを避けますが、通常作成より時間がかかり、複数回の走査と既存トランザクション待ちが発生し得ます。トランザクションブロック内では実行できず、失敗時に無効索引が残ることがあります（[PostgreSQL 17 CREATE INDEX](https://www.postgresql.org/docs/17/sql-createindex.html)）。
 
 ### 2. テーブル・RLS・関数・権限（1トランザクション）
 
@@ -93,40 +97,91 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
 
 通常のAtsuo所有アカウントと、必要ならAtsuoが管理する別の一時テストアカウントBを使います。認証トークンを共有・ログ保存しません。
 
-- 実際のSupabase Anonymous Sign-Inで得たセッションのJWTをローカルでデコードし、`is_anonymous: true` が実在することを確認します。トークン本文や署名を記録に貼りません。SQL EditorのGUC偽装だけでは、この確認の代わりにしません。
-- ブラウザの開発者ツールまたは同等の安全な手段から、実際のPostgREST `/rest/v1/rpc/…` を使い、通常ログイン、未ログイン、匿名認証の各セッションでRPC挙動を確認します。資格情報を含むcurlコマンドを共有資料に残しません。
-- ログイン時は本人プロフィール取得が成功し、バックテーブルへの直接読み書きは拒否されることを確認します。未ログインと匿名認証は、RPCの成功・データ取得・変更がなく、4xx相当で拒否されることを確認します（エラー本文に秘密情報が含まれないことも確認）。
-- BのログインではB自身のプロフィールしか取得・変更・停止できないことを確認します。BからAのプロフィール・更新処理を操作できず、Bの停止がAの共有データを削除しないことを確認します。RPCに任意の `user_id` 引数はありません。公開同意済み点を他のログイン利用者が読むことは仕様上許可されるため、点の閲覧自体を他者拒否のテストにしません。
-- 署名なしで `sub` を書き換えたトークンは使用せず、改ざんトークンをAPIゲートウェイが拒否する場合の確認に限ります。正規の別ユーザーBを使った境界確認を主とします。
+- Supabase DashboardのAuthentication設定で匿名ログインの現在状態を読み取り確認します。**確認のためだけに匿名ログイン設定を有効化・変更しません。**
+- 匿名ログインが既に有効で、許可された試験用セッションを安全に作れる場合のみ、実際のAnonymous Sign-InセッションのJWTをローカルでデコードし、`is_anonymous: true` が実在することを確認します。トークン本文・署名は記録しません。
+- 匿名ログインが無効、または適切な試験セッションがない場合は、設定を変更せず「本番匿名セッション確認は未実施」と記録して止めます。隔離DBで確認済みの匿名拒否結果と、実際の匿名セッション確認を混同しません。匿名ケースを未確認のまま本番確認合格とはしません。必要なら設定変更とは別の判断・監査を求めます。
+- ブラウザの開発者ツール等から、実際のPostgREST `/rest/v1/rpc/…` を使い、通常ログイン、未ログイン、（上記の条件を満たす場合のみ）匿名認証のRPC挙動を確認します。資格情報を含むcurlコマンドは共有資料に残しません。
+- ログイン時は本人プロフィール取得が成功し、バックテーブルへの直接読み書きは拒否されることを確認します。未ログインと試験可能な匿名認証はRPCの成功・データ取得・変更がなく、4xx相当で拒否されることを確認します。
+- Bは別の正規ログインユーザーとして使い、B自身のプロフィール取得と無断作成を確認します。BにAのプロフィール・更新処理を指定する `user_id` RPC引数はありません。またBの停止RPCがAのデータを削除しないこと、直接テーブル操作が拒否されることを確認します。**Aが共有ONにした点はログイン利用者全員に見える仕様**なので、Bから同意済み点が見えることは拒否失敗ではありません。Atsuo自身のUIDを偽装したトークンは作成せず、正規の別UIDによる境界確認を行います。
+- SQL EditorのGUC偽装だけでは実JWTクレームやPostgREST挙動の確認の代わりにしません。
 
 ### 共有ON/OFFと5,636件相当の更新
 
-**位置情報の一時共有に関するゲート：** 5,636件相当の実時間測定には実際の保存ランの経路が必要です。共有ONの間、500m区画の点は同意した利用者に表示されます。したがってAtsuoの明示的な一時共有同意がない限り、実データでの測定を行いません。匿名・未共有のテストアカウントでは認証とON/OFFを先に確認できますが、実データ規模の所要時間の代替にはなりません。実行中に画面を閉じても、後述の停止処理を必ず行います。
+**DB適用による即時有効化の注意：** すでに本番配信されている `rings-umbrella-sky.html` は、アプリ内の入口がなくてもURLを知っている人が直接開けます。ログインした利用者はDB適用直後から参加操作を行えます。noindexや入口未設置はアクセス制御ではありません。したがって本番DB適用は「DBだけの準備」ではなく、このURL上で機能を使える状態にする操作です。適用日時点から利用可能になることを理解し、想定外の利用者を受け入れられない場合は、DBを適用せず先に別の公開制御策を監査・承認します。
 
-1. アプリ入口追加前でも、監査済みの直接URL `https://runnersrings.com/rings-umbrella-sky.html` から操作します。通常のアカウントAで、実行直前に有効ラン件数を件数だけ確認し、経路を表示・出力しません。対象が5,636件から変わっていれば実件数を記録し、期待ページ数を計算し直します。
-2. 新規作成した専用テストプロフィール（ニックネームはテスト用、識別可能な個人情報なし）で明示同意してONにし、`start_my_umbrella_sky_refresh` と `process_my_umbrella_sky_refresh` がPostgREST経由で完了することを確認します。テスト用プロフィールはAtsuo本人の既存プロフィールを上書きしないよう、アカウント選択を事前に固定します。
+**位置情報の一時共有に関するゲート：** 5,636件相当の実時間測定には、実際の保存ランの経路が必要です。共有ONにすると、そのユーザーの約500m区画の点は**同意した本人だけでなく、ログイン利用者全員に見えます**。同意はこの範囲を正確に伝えたうえで、Atsuoから測定直前に明示的に得ます。測定後に停止すればサーバー上の点は消せますが、表示中に第三者が見たり保存した内容は取り戻せません。同意がない、またはこの可視範囲を受け入れられない場合、実データでの測定は行いません。テスト用アカウントでは認証・ON/OFFを先に確認できますが、実データ規模の所要時間の代替にはなりません。実行中に画面を閉じても、後述の停止処理を必ず行います。
+
+1. アプリ入口追加前でも、監査済みの直接URL `https://runnersrings.com/rings-umbrella-sky.html` から操作できます。ただしDB適用後はURLを知るログイン利用者が直ちに参加可能です。通常のアカウントAで、実行直前に有効ラン件数を件数だけ確認し、経路を表示・出力しません。対象が5,636件から変わっていれば実件数を記録し、期待ページ数を計算し直します。
+2. 実ランを所有するAtsuoの通常アカウントAを使います。適用前にAにUmbrellaプロフィールがないことを確認します。既存プロフィールがあれば上書き・削除を避けて中止し、別判断を得ます。新規プロフィールのニックネームはテスト用、個人を特定する情報なしとし、上記の全ログイン利用者への可視性を含めて明示同意を得た場合だけONにします。匿名用または通常ログインの別アカウントBを、5,636件測定に流用しません。
 3. 5,636件ならRPCは最大10ランずつ処理するため、563回×10件と最後の6件、計564回のprocess呼出しで完了する想定です。開始RPCから最後のprocess応答までの実時間、各応答の成功・processed件数・done状態、エラー・再試行・総所要時間を記録します。座標や点の一覧は記録しません。実件数が異なれば `ceil(N/10)` 回を基準にし、10の倍数の場合は終端確認の0件呼出しを含む場合があります。
-4. 地図の当該範囲に点が表示され、同一区画がユーザーごとに1点に統合され、他者の表示点も壊れていないことを確認します。意図しない位置表示、エラー、長時間化があれば直ちに共有停止へ進みます。
-5. 同じ本人から `disable_umbrella_sky()` を実行し、共有点が地図から消え、profiles / cells / refresh_jobs / staging_cells の当該ユーザー行がすべて0件であることを確認します。直接テーブル参照が拒否されるため、ゼロ件確認は管理者SQLの件数照会を監査者が行うか、認可済みの安全な確認手段で行い、ユーザーのラン経路は取得しません。
+4. 地図の点表示、同一区画がユーザーごとに1点に統合されること、別ログインユーザーBからの表示を確認します。これは公開対象の確認でもあります。意図しない位置表示、エラー、長時間化があれば直ちに停止操作へ進みます。
+5. 同じ本人から `disable_umbrella_sky()` を実行し、共有点が地図から消え、profiles / cells / refresh_jobs / staging_cells のAの行がすべて0件であることを確認します。直接テーブル参照が拒否されるため、ゼロ件確認は管理者SQLの件数照会を監査者が行うか、認可済みの安全な確認手段で行い、ユーザーのラン経路は取得しません。
 6. 失敗・タブ終了・通信断でもテストを打ち切ったら、本人セッションから `disable_umbrella_sky()` を再実行します。削除確認が取れるまで、次の作業や入口追加へ進みません。
 
-一時テストアカウントBを作成した場合は、Umbrellaの行が0件であることを確認してからAuthユーザーを削除します。実ラン履歴は追加・編集・削除しません。AtsuoのアカウントAは、適用前にプロフィールがないことを確認できた場合だけ一時使用し、OFF後に参加前の状態へ戻り、全機能行が0件であることを確認します。
+一時テストアカウントBを作成した場合は、BのUmbrella行が0件であることを確認してからAuthユーザーを削除します。実ラン履歴は追加・編集・削除しません。AtsuoのアカウントAは、適用前にプロフィールがないことを確認できた場合だけ一時使用し、OFF後に全機能行が0件であることを確認します。表示中に第三者が保存した内容までは消去できません。
 
 ## 5. 失敗時の戻し方
 
 | 失敗地点 | 残り得るもの | 戻し方 |
 |---|---|---|
-| 部分索引の作成に失敗 | 無効な当該索引 | 進行中処理終了を確認し、当該索引だけを `DROP INDEX CONCURRENTLY`。有効な別索引に触れない |
-| 索引成功後、機能SQLのトランザクション失敗 | 有効な新しい部分索引のみ | まず機能テーブル・関数が残っていないことを確認。計画中止なら承認済みの単独 `DROP INDEX CONCURRENTLY` で戻す |
-| 機能SQLのコミット後、検証失敗 | 4機能テーブル、関数、権限、両索引 | 共有を開始していなければ、トランザクションでRPC関数（start/process/enable/disable/profile/points）を先に削除し、その後ヘルパー関数を削除、続いて新規4テーブルを削除。依存関係エラー時は `CASCADE` を使わず停止して監査。最後に索引2つを削除（runs側は `DROP INDEX CONCURRENTLY` を単独実行） |
-| 実データで共有・更新後に検証失敗 | 該当ユーザーのUmbrellaプロフィール、点、staging、job | まず本人の `disable_umbrella_sky()` を実行し、全4テーブルでユーザー行0件を確認。すべての共有データ消去後にのみ、上段の機能オブジェクト削除を行う |
-| DB自体または無関係データに障害 | 復元点以後の変更を含む可能性 | 通常ロールバックに全体復元を使わない。Supabaseサポート/復旧手順と損失範囲を確認して別途判断する |
+| 部分索引の作成に失敗 | 無効な当該索引 | 作成処理終了を確認。定義と状態を確認し、監査承認後に当該索引だけを単独の `DROP INDEX CONCURRENTLY` で削除。カタログで同名索引が消えたことを確認。原因が解決するまで再試行しない |
+| 部分索引成功後、機能SQLのトランザクション失敗 | 有効な新しい部分索引のみ | 機能テーブル・関数が残っていないことを読み取り確認。再試行しないなら、監査・実行承認後に単独の `DROP INDEX CONCURRENTLY` で戻す |
+| 機能SQLコミット後、検証失敗 | 4機能テーブル、関数、権限、runs部分索引 | まず公開RPCを止め、進行中RPCが終わるのを待つ。参加者データを確認・削除してから、下記のロールバックSQLを実行 |
+| 実データ共有後に検証失敗 | 参加者のプロフィール、点、staging、job | 直ちにRPC停止。Atsuo本人が `disable_umbrella_sky()` を実行し、全4テーブルのA行0件を管理者読み取りで確認。第三者が保存した表示内容は取り消せない |
+| DB自体または無関係データに障害 | 復元点以後の変更を含む可能性 | 通常ロールバックに全体復元を使わない。Supabase復旧手順と損失範囲を別途判断 |
 
-通常の機能SQLは1トランザクションなので、その途中の失敗は一括ロールバックできます。先行したCONCURRENTLY索引は別扱いで残ります。機能SQLに既存runsの行データ変更はないため、通常の手順戻しでruns行やランキングデータを復旧する操作は不要です。オブジェクト削除後にカタログ・既存機能スモークを再確認します。バックアップ全体復元は無関係な新規変更まで巻き戻す可能性があるため、障害復旧としてのみ扱います。
+機能SQLを1トランザクションで適用している途中の失敗は一括ロールバックします。先行したCONCURRENTLY索引は別扱いで残ります。`public.runs` の行データを変更するSQLはなく、runsとランキングの通常データを戻す作業はありません。
+
+**コミット後のロールバック順序：**
+
+1. 新規RPC受付を止めるため、次の権限変更を管理者SQLでトランザクション実行します。
+   ```sql
+   BEGIN;
+   REVOKE EXECUTE ON FUNCTION public.start_my_umbrella_sky_refresh() FROM authenticated;
+   REVOKE EXECUTE ON FUNCTION public.process_my_umbrella_sky_refresh() FROM authenticated;
+   REVOKE EXECUTE ON FUNCTION public.enable_umbrella_sky(text,text,boolean) FROM authenticated;
+   REVOKE EXECUTE ON FUNCTION public.disable_umbrella_sky() FROM authenticated;
+   REVOKE EXECUTE ON FUNCTION public.get_my_umbrella_sky_profile() FROM authenticated;
+   REVOKE EXECUTE ON FUNCTION public.get_umbrella_sky_points(double precision,double precision,double precision,double precision) FROM authenticated;
+   COMMIT;
+   ```
+   実行中RPCが終了したことを確認して次へ進みます。
+2. 機能データを消去し、0件確認します。通常は参加者本人の停止RPCが先ですが、RPC停止後または停止RPCが使えないロールバックでは、DB管理者が次を1トランザクションで実行します。
+   ```sql
+   BEGIN;
+   DELETE FROM public.umbrella_sky_staging_cells;
+   DELETE FROM public.umbrella_sky_refresh_jobs;
+   DELETE FROM public.umbrella_sky_cells;
+   DELETE FROM public.umbrella_sky_profiles;
+   COMMIT;
+   ```
+   その後、各テーブルの件数が0であることを確認します。点データを削除しても第三者が保存した表示は消せません。
+3. 機能オブジェクトを次の順で削除します。依存エラーが出た場合は `CASCADE` を付けず中止します。
+   ```sql
+   BEGIN;
+   DROP FUNCTION IF EXISTS public.start_my_umbrella_sky_refresh();
+   DROP FUNCTION IF EXISTS public.process_my_umbrella_sky_refresh();
+   DROP FUNCTION IF EXISTS public.enable_umbrella_sky(text,text,boolean);
+   DROP FUNCTION IF EXISTS public.disable_umbrella_sky();
+   DROP FUNCTION IF EXISTS public.get_my_umbrella_sky_profile();
+   DROP FUNCTION IF EXISTS public.get_umbrella_sky_points(double precision,double precision,double precision,double precision);
+   DROP FUNCTION IF EXISTS public.rr_umbrella_sky_user_id();
+   DROP FUNCTION IF EXISTS public.rr_umbrella_sky_cell(double precision,double precision);
+   DROP TABLE IF EXISTS public.umbrella_sky_staging_cells;
+   DROP TABLE IF EXISTS public.umbrella_sky_refresh_jobs;
+   DROP TABLE IF EXISTS public.umbrella_sky_cells;
+   DROP TABLE IF EXISTS public.umbrella_sky_profiles;
+   COMMIT;
+   ```
+   `umbrella_sky_cells_viewport_idx` はcellsテーブルとともに削除されます。独立して削除しません。
+4. runs部分索引は別途、psql Session poolerのautocommitセッションから `DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;` を単独実行し、名前が消えたことを確認します。
+5. カタログで4テーブル・8関数・両索引がなく、runsの列・RLS・既存ポリシー・既存索引に変更がないことを確認し、既存ラン/ランキングの読み取りスモークを再実施します。
+
+バックアップ全体復元は無関係な変更まで巻き戻す可能性があり、障害復旧としてのみ扱います。今回の機能オブジェクトだけを戻す通常手順では使いません。
 
 ## 6. アプリ入口は別作業
 
-DB適用と上記の本番PostgREST確認がむせの監査に合格した後、入口追加の**別PR**を提案します。入口の置き場所・文言・対象範囲は別途決定し、このDB手順の実行には含めません。入口追加後は別途、実際の画面から参加・地図表示・停止を確認します。入口PRも監査とAtsuoの承認を経てから反映します。
+アプリ内入口はDB適用と分けて別PRにします。ただし、入口がないことはアクセス制御になりません。現行の公開済み直接URLはDB適用と同時に利用可能になるため、入口追加を後日に分ける場合でも、DB適用時点で直URL利用者が参加できる状態を受け入れる必要があります。入口PRの置き場所・文言・対象範囲は別途監査・承認します。入口追加後は画面から参加・地図表示・停止を別途確認します。
 
 DB適用だけでは利用者が入口から開ける状態にならず、入口追加だけでもDB未適用なら動きません。両方と本番での実動作確認が揃うまで「完成」とは報告しません。
 
