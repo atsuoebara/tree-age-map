@@ -9,7 +9,7 @@ const legacyTag = '<script defer src="/rr-admax.js"></script>';
 const versionedRe = /<script defer src="\/rr-admax\.js\?v=[^"]*"><\/script>/g;
 // DIRECT scope (design audit 2026-12-03, M5): public content pages and
 // generated Journal articles. Excluded: pages that can create or hold
-// sensitive data in-page (gps-art: own auth + route creation), the
+// sensitive data in-page (gps-art: own auth + route creation; rings-umbrella-sky: login-gated location-sharing data), the
 // English pages (provider delivery is Japan-focused), administration,
 // review, auth callbacks, verification/experiment pages and the offline
 // fallback. The loader's environment gate is a second layer, not a
@@ -20,7 +20,7 @@ const files = [...roots];
 for (const entry of await readdir('journal/articles',{withFileTypes:true})) {
   if (entry.isDirectory()) files.push(join('journal/articles',entry.name,'index.html'));
 }
-const excluded = ['gps-art.html','en/index.html','en/start.html','admax-verify-auto01.html','admax-exp1.html','journal-admin.html','journal-review.html','garmin-return.html','offline.html'];
+const excluded = ['gps-art.html','en/index.html','en/start.html','admax-verify-auto01.html','admax-exp1.html','journal-admin.html','journal-review.html','garmin-return.html','rings-umbrella-sky.html','offline.html'];
 const count = (text, needle) => text.split(needle).length - 1;
 const versionedCount = text => (text.match(versionedRe) || []).length;
 const staleCount = text => versionedCount(text) - count(text, tag);
