@@ -81,13 +81,13 @@ $$;
 -- Distinguish a real account from a Supabase anonymous-auth session.
 create or replace function public.rr_umbrella_sky_user_id()
 returns uuid language sql stable set search_path = ''
-as $
+as $$
   select case
     when auth.uid() is not null and (auth.jwt() ->> 'is_anonymous') is distinct from 'true'
       then auth.uid()
     else null
   end;
-$;
+$$;
 
 create or replace function public.start_my_umbrella_sky_refresh()
 returns void language plpgsql security definer set search_path = ''

@@ -1,0 +1,44 @@
+name: Umbrella Sky isolated PostgreSQL test
+on:
+  push:
+    paths:
+      - 'umbrella-sky-setup.sql'
+      - 'tests/umbrella-sky-isolated.sql'
+      - '.github/workflows/umbrella-sky-isolated.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-only
+          POSTGRES_DB: umbrella_sky_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d umbrella_sky_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: synthetic-only
+      PGDATABASE: umbrella_sky_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard synthetic-only connection
+        run: |
+          set -euo pipefail
+          [[ "$PGHOST" == "localhost" && "$PGDATABASE" == "umbrella_sky_test" && "$PGUSER" == "postgres" ]]
+          [[ "$(printenv SUPABASE_URL 2>/dev/null || true)" == "" ]]
+          [[ "$(printenv DATABASE_URL 2>/dev/null || true)" == "" ]]
+      - name: Apply proposal and exercise opt-in, deduplication, and withdrawal
+        run: psql -v ON_ERROR_STOP=1 -f tests/umbrella-sky-isolated.sql
