@@ -8,7 +8,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 test('team has five bilingual character cards and approved portraits', () => {
   const html = read('team.html');
   assert.equal((html.match(/<article class="person /g) || []).length, 5);
-  for (const name of ['atsuo.png','chappy.png','muse.png','jijii.webp','dotty.webp']) {
+  for (const name of ['atsuo-cute.webp','chappy-cute.webp','muse-cute.webp','jijii.webp','dotty.webp']) {
     assert.ok(html.includes('./' + name), name);
     assert.ok(fs.statSync(path.join(root, name)).size > 0);
   }
