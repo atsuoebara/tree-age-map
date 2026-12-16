@@ -7,6 +7,8 @@ on:
       - scripts/check-build-version.py
       - scripts/check-pwa-build.py
       - sw.js
+      - rings-umbrella-sky.html
+      - tests/umbrella-sky-marker-style.test.cjs
       - .github/workflows/app-build-guard.yml
 
 permissions:
@@ -31,3 +33,6 @@ jobs:
           git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
           python scripts/check-build-version.py "$BASE_SHA" "$HEAD_SHA"
           python scripts/check-pwa-build.py
+
+      - name: Check Umbrella Sky marker styles with synthetic colors
+        run: node --test tests/umbrella-sky-marker-style.test.cjs
