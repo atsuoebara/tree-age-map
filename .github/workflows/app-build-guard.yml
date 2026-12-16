@@ -7,6 +7,15 @@ on:
       - scripts/check-build-version.py
       - scripts/check-pwa-build.py
       - sw.js
+      - team.html
+      - about-runners-rings.html
+      - sitemap.xml
+      - docs/CHARACTER_REFERENCE.md
+      - docs/assets/characters/runner-rings-cute-five.jpeg
+      - '*-cute.webp'
+      - jijii.webp
+      - dotty.webp
+      - tests/team-five-characters.test.cjs
       - rings-umbrella-sky.html
       - tests/umbrella-sky-marker-style.test.cjs
       - .github/workflows/app-build-guard.yml
@@ -36,3 +45,6 @@ jobs:
 
       - name: Check Umbrella Sky marker styles with synthetic colors
         run: node --test tests/umbrella-sky-marker-style.test.cjs
+
+      - name: Check five-character team and references
+        run: node --test tests/team-five-characters.test.cjs
