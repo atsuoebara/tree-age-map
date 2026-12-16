@@ -42,3 +42,11 @@ test('legend and popup use the same umbrella, with lazy map icons', () => {
   assert.match(script, /m\.ensureUmbrella/);
   assert.match(html, /lang="en" class="note">Each runner/);
 });
+
+test('credits Kanra Town and links to its official newsletter in both languages', () => {
+  const url = 'https://www.town.kanra.lg.jp/soumu/gyousei/sozai/koho_0805-all.pdf#page=17';
+  assert.ok(html.includes('かんらDEアンブレラスカイ'));
+  assert.ok(html.includes('Inspired by “Kanra DE Umbrella Sky”'));
+  assert.equal(html.split('href="' + url + '"').length - 1, 2);
+  assert.match(html, /rel="noopener noreferrer"/);
+});
