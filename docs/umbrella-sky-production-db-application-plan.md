@@ -33,7 +33,7 @@ CREATE INDEX CONCURRENTLY runs_umbrella_sky_refresh_idx
   WHERE deleted_at IS NULL;
 ```
 
-**実行接続：** Supabase Dashboardの対象Projectで **Connect → Session pooler → psql** に表示される接続先を使い、`psql` の対話セッションから実行します。パスワードを接続文字列・シェル履歴・PR・ログに書かず、psqlのパスワード入力に渡します。SSLを有効にし、`ON_ERROR_STOP` を有効にして、自動コミットの状態（psql既定のautocommit、未実行の `BEGIN` がないこと）を確認します。DashboardのSQL Editor、migration/CLIでのトランザクション適用、Transaction poolerはこの索引の実行経路として使いません。接続先を特定できない、Session poolerで接続できない、またはautocommitであると確認できない場合は、試行錯誤せず中止して接続手順を監査し直します。
+**実行接続の変更案：** Supabase Dashboardの対象プロジェクト（runners-rings、project ref `fhwvntpzwyenendhcgbw`）の **SQL Editor** を使用します。新規クエリに上記の `CREATE INDEX CONCURRENTLY` 1文だけを貼り、`BEGIN` / `COMMIT` や他のSQLを含めずに実行します。Supabaseの索引ガイドはSQL Editorでの実行を案内しています（[Managing Indexes](https://supabase.com/docs/guides/database/postgres/indexes)）。SQL Editorには1分の制限があります（[公式の制限説明](https://supabase.com/kb/troubleshooting/avoiding-timeouts-in-long-running-queries-6nmbdN)）。タイムアウトやエラー時は再実行せず、別クエリで進行中処理と索引の有効性を確認します。トランザクション内実行のエラーが出た場合は中止し、Session poolerのpsql経路を用意します。この接続方法の変更は再監査待ちです。
 
 **存在確認と再試行規則（この規則だけを使う）：**
 
@@ -43,7 +43,7 @@ CREATE INDEX CONCURRENTLY runs_umbrella_sky_refresh_idx
 4. 同名索引が無効、または定義が異なる場合は、作成を試さず中止します。現在の作成処理が終了したことを確認し、監査承認を得て当該索引だけを単独で削除し、カタログ上で名前が完全に消えたことを確認してから、改めて2に戻ります。別定義の索引を無断削除しません。
 5. 作成失敗後は `pg_stat_progress_create_index` / `pg_stat_activity` で処理が終了したことを確認します。無効な索引が残っていれば、原因（負荷、容量、接続切断等）を記録して解消し、承認後にのみ削除・再試行します。
 
-当該索引を削除するときは、psqlの同じくautocommitのSession pooler接続から、次の1文だけを実行します。
+当該索引を削除するときは、同じ対象プロジェクトのSQL Editorで、トランザクションを付けず次の1文だけを実行します。エラー時は再実行前にカタログを確認します。
 
 ```sql
 DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;
@@ -188,7 +188,7 @@ SQL Editorが明示トランザクションを保つことを確認したうえ�
    COMMIT;
    ```
    `umbrella_sky_cells_viewport_idx` はcellsテーブルとともに削除されます。独立して削除しません。
-5. runs部分索引は別途、psql Session poolerのautocommitセッションから `DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;` を単独実行し、名前が消えたことを確認します。
+5. runs部分索引は別途、対象プロジェクトのSQL Editorから `DROP INDEX CONCURRENTLY IF EXISTS public.runs_umbrella_sky_refresh_idx;` をトランザクションなしの単独文として実行し、名前が消えたことを確認します。
 6. カタログで4テーブル・8関数・両索引がなく、runsの列・RLS・既存ポリシー・既存索引に変更がないことを確認し、既存ラン/ランキングの読み取りスモークを再実施します。
 
 バックアップ全体復元は無関係な変更まで巻き戻す可能性があり、障害復旧としてのみ扱います。今回の機能オブジェクトだけを戻す通常手順では使いません。
