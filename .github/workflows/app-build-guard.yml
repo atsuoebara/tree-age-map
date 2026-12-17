@@ -16,6 +16,7 @@ on:
       - jijii.webp
       - dotty.webp
       - tests/team-five-characters.test.cjs
+      - tests/amazon-storefront-public-pages.test.cjs
       - rings-umbrella-sky.html
       - tests/umbrella-sky-marker-style.test.cjs
       - .github/workflows/app-build-guard.yml
@@ -48,3 +49,6 @@ jobs:
 
       - name: Check five-character team and references
         run: node --test tests/team-five-characters.test.cjs
+
+      - name: Check Amazon storefront placement and disclosures
+        run: node --test tests/amazon-storefront-public-pages.test.cjs

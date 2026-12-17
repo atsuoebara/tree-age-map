@@ -103,6 +103,10 @@ function absoluteImage(url) {
     return u.toString();
   } catch { return null; }
 }
+function amazonStorefront(language) {
+  return language === 'ja' ? "<aside class=\"rr-amazon-storefront\" style=\"box-sizing:border-box;max-width:720px;margin:18px auto;padding:12px 14px;text-align:center;line-height:1.55;background:#17283d;color:#f0f5ff;border:1px solid #526783;border-radius:12px\"><a href=\"https://amzn.to/4yaVMbM\" target=\"_blank\" rel=\"sponsored noopener noreferrer\" referrerpolicy=\"no-referrer\" style=\"display:inline-block;color:#fff;text-decoration:underline;font-size:14px;font-weight:700;padding:5px 2px\">ランニンググッズを見る（Amazon）</a><p style=\"margin:4px 0 0;font-size:12px;color:#d9e3f0\">広告｜Amazonのアソシエイトとして、Runner&#39;s Ringsは適格販売により収入を得ています。</p></aside>" : "<aside class=\"rr-amazon-storefront\" style=\"box-sizing:border-box;max-width:720px;margin:18px auto;padding:12px 14px;text-align:center;line-height:1.55;background:#17283d;color:#f0f5ff;border:1px solid #526783;border-radius:12px\"><a href=\"https://amzn.to/4yaVMbM\" target=\"_blank\" rel=\"sponsored noopener noreferrer\" referrerpolicy=\"no-referrer\" style=\"display:inline-block;color:#fff;text-decoration:underline;font-size:14px;font-weight:700;padding:5px 2px\">Running gear on Amazon</a><p style=\"margin:4px 0 0;font-size:12px;color:#d9e3f0\">Ad | As an Amazon Associate, Runner&#39;s Rings earns from qualifying purchases.</p></aside>";
+}
+
 function articlePage(post) {
   const slug = post.slug;
   const permalink = `${SITE}/journal/articles/${encodeURIComponent(slug)}/`;
@@ -136,6 +140,7 @@ function articlePage(post) {
         <button type="button" class="native-share" hidden>${language === 'ja' ? '共有' : 'Share'}</button>
         <a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&amp;url=${encodeURIComponent(permalink)}" target="_blank" rel="noopener noreferrer">${language === 'ja' ? 'Xで共有' : 'Share to X'}</a>
       </div><p class="feedback" aria-live="polite"></p>
+      ${amazonStorefront(language)}
       <p class="rr-creator-link">${language === 'ja' ? '作っている人' : 'Made by'}：<a href="https://www.instagram.com/atsuoebarun/" target="_blank" rel="noopener noreferrer" aria-label="${language === 'ja' ? 'Atsuo Ebaraの個人Instagram' : 'Atsuo Ebara personal Instagram'}">Atsuo Ebara · Instagram</a><span>${language === 'ja' ? '（個人アカウント）' : ' (personal account)'}</span></p>
       <a class="back" href="/journal.html">${language === 'ja' ? 'Journal一覧へ戻る' : 'Back to Journal'}</a>
       ${appBridge(language)}
