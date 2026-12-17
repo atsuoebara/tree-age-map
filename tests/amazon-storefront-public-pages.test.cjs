@@ -52,12 +52,16 @@ test('public storefront appears once per page or Journal language, with disclosu
     }
   }
 });
-test('top storefront remains in guest area and excluded pages stay untouched', () => {
+test('top storefront is shared by signed-in and signed-out views and excluded pages stay untouched', () => {
   const html=read('index.html');
   const auth=html.indexOf('<section id="authArea">');
   const app=html.indexOf('<main id="appRoot">');
+  const appEnd=html.indexOf('</main>',app);
+  const footer=html.indexOf('<footer id="siteFooter">');
+  const footerEnd=html.indexOf('</footer>',footer);
   const linkIndex=html.indexOf('class="rr-amazon-storefront"');
-  assert.ok(auth>=0 && auth<linkIndex && linkIndex<app);
+  assert.ok(auth>=0 && auth<app && app<appEnd && appEnd<footer && footer<linkIndex && linkIndex<footerEnd);
+  assert.equal((html.match(marker)||[]).length,1);
   for (const p of ['privacy.html','terms.html','contact.html']) assert.ok(!read(p).includes('class="rr-amazon-storefront"'),p);
   const generator=read('scripts/generate-journal.mjs');
   assert.ok(generator.includes('function amazonStorefront(language)'));
