@@ -16,18 +16,20 @@ try{
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   async function encode(name, args){
     const p=path.join(dir,name);
-    const ff=spawn('ffmpeg',['-y','-v','error',...args,'-t','3.5','-c:v','libx264','-pix_fmt','yuv420p',p],{stdio:'inherit'});
+    const ff=spawn('ffmpeg',['-y','-v','error',...args,'-t','3.5','-c:v','libvpx','-b:v','500k','-pix_fmt','yuv420p',p],{stdio:'inherit'});
     const code=await new Promise((resolve,reject)=>{ff.on('error',reject);ff.on('exit',resolve)});assert.equal(code,0);return p;
   }
-  const pos=await encode('pose.mp4',['-loop','1','-i',sample,'-vf','scale=640:-2']);
-  const empty=await encode('empty.mp4',['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
+  const pos=await encode('pose.webm',['-loop','1','-i',sample,'-vf','scale=640:-2']);
+  const empty=await encode('empty.webm',['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const requests=[];page.on('request',r=>requests.push([r.method(),r.url()]));
+  page.on('pageerror',e=>console.log('pageerror',e.message));
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
   await page.goto(root);
   async function analyze(input){
     await page.locator('#file').setInputFiles(input);
-    await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
+    await page.waitForFunction(()=>!document.querySelector('#analyze').disabled||/^(動画を読み込めませんでした|3〜20秒|50MB)/.test(document.querySelector('#status').textContent),null,{timeout:15000});
+    assert.equal(await page.locator('#analyze').isEnabled(),true,await page.locator('#status').innerText());
     await page.locator('#analyze').click();
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
     assert.ok(await page.locator('#result').isVisible(),await page.locator('#status').innerText());
