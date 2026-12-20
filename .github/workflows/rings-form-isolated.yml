@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
-    timeout-minutes: 8
+    timeout-minutes: 12
     defaults:
       run:
         working-directory: experiments/rings-form
@@ -31,8 +31,14 @@ jobs:
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
           command -v ffmpeg || (apt-get update -qq && apt-get install -y -qq ffmpeg)
           curl --fail --location --max-time 60 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o pose_landmarker_lite.task
+          echo '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a  pose_landmarker_lite.task' | sha256sum --check --strict
           curl --fail --location --max-time 60 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o /tmp/rr-form-pose.jpg
-      - name: Real browser inference and local GET-only smoke
+      - name: Chromium VP8 browser inference and local GET-only smoke
         env:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+        run: node browser.test.mjs
+      - name: WebKit H264 MP4 browser inference and local GET-only smoke
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+          RR_FORM_ENGINE: webkit
         run: node browser.test.mjs

@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {spawn} from 'node:child_process';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
+const engine=process.env.RR_FORM_ENGINE||'chromium';
+assert.ok(['chromium','webkit'].includes(engine));
+const mp4=engine==='webkit';
 import os from 'node:os';
 import path from 'node:path';
 const root='http://127.0.0.1:8765/';
@@ -13,19 +16,22 @@ let browser,dir;
 try{
   for(let i=0;i<30;i++){try{if((await fetch(root)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   dir=await fs.mkdtemp(path.join(os.tmpdir(),'rr-form-fixtures-'));
-  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  browser=await (mp4?webkit:chromium).launch(mp4?{headless:true}:{headless:true,args:['--no-sandbox']});
   async function encode(name, args){
     const p=path.join(dir,name);
-    const ff=spawn('ffmpeg',['-y','-v','error',...args,'-t','3.5','-c:v','libvpx','-b:v','500k','-pix_fmt','yuv420p',p],{stdio:'inherit'});
+    const codec=mp4?['-c:v','libx264','-profile:v','baseline','-movflags','+faststart']:['-c:v','libvpx','-b:v','500k'];
+    const ff=spawn('ffmpeg',['-y','-v','error',...args,'-t','3.5','-r','30',...codec,'-pix_fmt','yuv420p',p],{stdio:'inherit'});
     const code=await new Promise((resolve,reject)=>{ff.on('error',reject);ff.on('exit',resolve)});assert.equal(code,0);return p;
   }
-  const pos=await encode('pose.webm',['-loop','1','-i',sample,'-vf','scale=640:-2']);
-  const empty=await encode('empty.webm',['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
+  const ext=mp4?'mp4':'webm';
+  const pos=await encode('pose.'+ext,['-loop','1','-i',sample,'-vf','scale=640:-2']);
+  const empty=await encode('empty.'+ext,['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const requests=[];page.on('request',r=>requests.push([r.method(),r.url()]));
   page.on('pageerror',e=>console.log('pageerror',e.message));
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
   await page.goto(root);
+  console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share})));
   async function analyze(input){
     await page.locator('#file').setInputFiles(input);
     await page.waitForFunction(()=>!document.querySelector('#analyze').disabled||/^(動画を読み込めませんでした|3〜20秒|50MB)/.test(document.querySelector('#status').textContent),null,{timeout:15000});
@@ -44,5 +50,5 @@ try{
   const negative=await analyze(empty);assert.deepEqual(negative,['—','—','—']);
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
-  console.log('PASS: positive/negative fixture, no non-local requests, mobile width');
+  console.log('PASS: '+engine+' '+ext+' positive/negative fixture, no non-local requests, mobile width');
 } finally {if(browser)await browser.close();server.kill();if(dir)await fs.rm(dir,{recursive:true,force:true});}

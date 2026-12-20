@@ -28,3 +28,16 @@ iPhoneの本人限定試験、計測精度と操作性確認、日英UI、必要
 - 一般利用者の無料体験は初回1回または月1回の候補であり、Crewの確定条件とは別。価格・決済方式・課金開始は未決定。
 
 この試作には権限管理・利用回数制限・報告管理・決済・課金は未導入。
+
+## G2 preflight — 2026-12-20（公開・課金は未承認）
+
+### 依存ライセンス・配布境界
+- Google公式の [Pose Landmarker ガイド](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?hl=en) が案内する [Liteモデルカード](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite) は Apache-2.0 と明記。カードのSHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a` は既存試作の Google Storage version 1 ダウンロード実物と一致。CIもこのハッシュを検証する。
+- npm実物 @mediapipe/tasks-vision@0.10.21 の package.json は Apache-2.0。別個の LICENSE/NOTICE ファイルはインストール物に見当たらない。[公式リポジトリのLICENSE](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE) と [開発者回答 #6306](https://github.com/google-ai-edge/mediapipe/issues/6306) に加え、配布する正確な WASM/JS の第三者表示義務を確認し、必要な帰属・ライセンス一式を添付するまでは商用配布可とは判定しない。モデル/SDKバイナリはリポジトリに追加しない。
+- [GoogleのPrivacy Notice](https://developers.google.com/edge/mediapipe/solutions/privacy) は端末内入力処理と利用統計の扱いを区別している。Rings Formの外部通信遮断はSDKの一般説明ではなく、固定取得物・CSP・実ブラウザの通信記録・GETのみのサーバーで確認する。更新時に再検査する。
+
+### iPhoneに向けた段階
+1. 既存の Chromium VP8 と新規 WebKit H.264 MP4 の隔離試験。WebKitはLinux版であり、iPhone実機合格とは異なる。どちらも公式の静止画を連続フレームにした正例と無人の負例で、走行精度の証明ではない。
+2. 実機限定配信の方式を別途審査。既存本番への追加・GPS/会員DB/決済を変更せず、公開URLだけで本人限定とみなさない。HTTPS、所有者に限定できる入口、停止・撤去、費用上限0円を確認してからAtsuo承認。現時点ではPCループバックのみ。共有シートは実機のHTTPS環境で検証し、利用できない場合はPNG保存を確認する。
+3. Atsuoの普段の走りを真横から10秒程度、水平・全身・1人・50MB以内（3〜20秒）。iPhoneで1080p/30fps、横向きは推奨で未確定。進行方向と本人のカメラ側の身体を選ぶ。まず動画1本で、分析・中止・再試行・PNG共有/保存・離脱時破棄・時間/端末負荷を確認。
+4. 精度は同じ動画の同じフレームを手動で肩/腰/肘/膝/足首に印を付けて、画像平面上の角度と照合（10以上の有効フレームを候補）。各指標の差、有効率、誤差の大きい場面を記録する。測定値が良い/悪いの判定や故障診断は行わない。許容誤差は試験前に別途合意する。動画を保存・公開・送信する試験は本人の追加承認なしに行わない。
