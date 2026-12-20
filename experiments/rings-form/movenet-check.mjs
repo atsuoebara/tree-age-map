@@ -13,24 +13,30 @@ try{
  const [pkg]=JSON.parse(run('npm',['pack','@tensorflow/tfjs@4.22.0','--ignore-scripts','--json','--fetch-retries=0','--fetch-timeout=30000','--registry=https://registry.npmjs.org']));
  assert.equal(pkg.name,'@tensorflow/tfjs');assert.equal(pkg.version,'4.22.0');
  const packageArchive=path.join(temp,path.basename(pkg.filename));
- assert.equal('sha512-'+digest(packageArchive,'sha512','base64'),pkg.integrity);
+ const pinnedIntegrity='sha512-0TrIrXs6/b7FLhLVNmfh8Sah6JgjBPH4mZ8JGb7NU6WW+cx00qK5BcAZxw7NCzxj6N8MRAIfHq+oNbPUNG5VAg==';
+ assert.equal(pkg.integrity,pinnedIntegrity);
+ assert.equal('sha512-'+digest(packageArchive,'sha512','base64'),pinnedIntegrity);
  const vendor=path.join(temp,'vendor');fs.mkdirSync(vendor);
  const names=pkg.files.map(f=>f.path);
- assert.ok(names.includes('dist/tf.min.js'));
+ // Upstream recommends its ES2017 build to avoid the legacy polyfill's Function constructor.
+ const bundlePath=['dist/tf.es2017.min.js','dist/tf.es2017.js'].find(p=>names.includes(p));
+ assert.ok(bundlePath,'official ES2017 bundle missing; do not downgrade CSP');
  const noticeCandidates=names.filter(n=>/licen[cs]e|notice|copyright|third[-_ ]?party|sbom/i.test(n));
  const rootLicense=names.find(n=>/^LICENSE(?:\\.txt|\\.md)?$/i.test(n));
  console.log('MOVENET_PACKAGE_NOTICE '+JSON.stringify({rootLicense:rootLicense||null,noticeCandidates}));
- run('tar',['-xzf',packageArchive,'-C',vendor,'--strip-components=1','package/dist/tf.min.js','package/package.json',...(rootLicense?['package/'+rootLicense]:[])]);
+ run('tar',['-xzf',packageArchive,'-C',vendor,'--strip-components=1','package/'+bundlePath,'package/package.json',...(rootLicense?['package/'+rootLicense]:[])]);
  // Only a local compatibility experiment. Source license is not a bundled-notice approval.
  if(!rootLicense)run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','30','https://raw.githubusercontent.com/tensorflow/tfjs/tfjs-v4.22.0/LICENSE','-o',path.join(vendor,'SOURCE-LICENSE')]);
  const actualLicense=path.join(vendor,rootLicense||'SOURCE-LICENSE');
  assert.match(fs.readFileSync(actualLicense,'utf8'),/Apache License/i);
  const meta=JSON.parse(fs.readFileSync(path.join(vendor,'package.json'),'utf8'));
  assert.equal(meta.license,'Apache-2.0');
- console.log('MOVENET_SDK '+JSON.stringify({version:pkg.version,integrity:pkg.integrity,jsSha256:digest(path.join(vendor,'dist','tf.min.js')),licenseSha256:digest(actualLicense),licenseOrigin:rootLicense?'npm-root-file':'upstream-source-tag-only',noticeCandidates}));
+ console.log('MOVENET_SDK '+JSON.stringify({version:pkg.version,integrity:pkg.integrity,bundlePath,jsSha256:digest(path.join(vendor,bundlePath)),licenseSha256:digest(actualLicense),licenseOrigin:rootLicense?'npm-root-file':'upstream-source-tag-only',noticeCandidates}));
  const url='https://www.kaggle.com/api/v1/models/google/movenet/tfJs/singlepose-lightning/4/download';
  run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','60','--max-filesize','35000000',url,'-o','model.tar.gz']);
- console.log('MOVENET_ARCHIVE '+JSON.stringify({url,sha256:digest(path.join(temp,'model.tar.gz')),bytes:fs.statSync(path.join(temp,'model.tar.gz')).size}));
+ const archiveSha=digest(path.join(temp,'model.tar.gz'));
+ console.log('MOVENET_ARCHIVE '+JSON.stringify({url,sha256:archiveSha,bytes:fs.statSync(path.join(temp,'model.tar.gz')).size}));
+ // The graph and shards are the actual execution inputs; check all three individually (tar metadata may vary).
  // Only graph JSON and named tensor shards, reject symlinks/unknown members and path traversal.
  const modelDir=path.join(vendor,'movenet');fs.mkdirSync(modelDir);
  run('python3',['-c',`import tarfile,pathlib,re,sys
@@ -48,7 +54,10 @@ with tarfile.open("model.tar.gz","r:*") as t:
  assert.equal(graph.format,'graph-model');
  const shards=graph.weightsManifest.flatMap(g=>g.paths);
  assert.ok(shards.length>0&&shards.every(p=>/^group[0-9]+-shard[0-9]+of[0-9]+\.bin$/.test(p)&&fs.statSync(path.join(modelDir,p)).isFile()));
- console.log('MOVENET_GRAPH '+JSON.stringify(['model.json',...new Set(shards)].map(p=>({path:p,bytes:fs.statSync(path.join(modelDir,p)).size,sha256:digest(path.join(modelDir,p))}))));
+ const expectedGraph={'model.json':'c65a3447162efa0c42af29498a4b151f4415b36ff3ae6fae2b28a32e840dcbfb','group1-shard1of2.bin':'b42c3232bf13b0efc691d3f0693dd3fc74404f709b1deee0a271828af6dbbea2','group1-shard2of2.bin':'8253ab965aa3122c08f331777ca395ce9ca19bb9e7cb278b99de1c46dbdeb6dc'};
+ const graphFiles=['model.json',...new Set(shards)];assert.deepEqual([...graphFiles].sort(),Object.keys(expectedGraph).sort());
+ for(const p of graphFiles)assert.equal(digest(path.join(modelDir,p)),expectedGraph[p],p);
+ console.log('MOVENET_GRAPH '+JSON.stringify(graphFiles.map(p=>({path:p,bytes:fs.statSync(path.join(modelDir,p)).size,sha256:digest(path.join(modelDir,p))}))));
  for(const p of ['app.mjs','metrics.mjs','index.html','style.css','server.mjs','browser.test.mjs','movenet-engine.mjs','movenet-adapter.mjs'])fs.copyFileSync(path.join(root,p),path.join(temp,p));
  fs.mkdirSync(path.join(temp,'node_modules'));fs.symlinkSync(path.join(root,'node_modules','playwright'),path.join(temp,'node_modules','playwright'),'dir');
  const appFile=path.join(temp,'app.mjs'),app=fs.readFileSync(appFile,'utf8');
@@ -57,7 +66,7 @@ with tarfile.open("model.tar.gz","r:*") as t:
  fs.writeFileSync(appFile,app.slice(0,start)+"   const {createMoveNet}=await import('/movenet-engine.mjs');\n   model=await createMoveNet();\n"+app.slice(end).replace('const detected=model.detectForVideo','const detected=await model.detectForVideo'));
  const serverFile=path.join(temp,'server.mjs'),server=fs.readFileSync(serverFile,'utf8');
  const a=server.indexOf('const files=new Map('),b=server.indexOf('const types=',a);assert.ok(a>=0&&b>a);
- const files=[['/','index.html'],['/index.html','index.html'],...['style.css','app.mjs','metrics.mjs','movenet-engine.mjs','movenet-adapter.mjs'].map(p=>['/'+p,p]),['/vendor/tf.min.js','vendor/dist/tf.min.js'],...['model.json',...new Set(shards)].map(p=>['/vendor/movenet/'+p,'vendor/movenet/'+p])];
+ const files=[['/','index.html'],['/index.html','index.html'],...['style.css','app.mjs','metrics.mjs','movenet-engine.mjs','movenet-adapter.mjs'].map(p=>['/'+p,p]),['/vendor/tf.es2017.js','vendor/'+bundlePath],...['model.json',...new Set(shards)].map(p=>['/vendor/movenet/'+p,'vendor/movenet/'+p])];
  fs.writeFileSync(serverFile,server.slice(0,a)+'const files=new Map('+JSON.stringify(files)+');\n'+server.slice(b).replace("const types={","const types={'.json':'application/json','.bin':'application/octet-stream',"));
  const browserFile=path.join(temp,'browser.test.mjs'),browser=fs.readFileSync(browserFile,'utf8');
  const patched=browser.replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]));});
