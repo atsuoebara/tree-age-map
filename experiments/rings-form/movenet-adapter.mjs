@@ -19,3 +19,24 @@ export function moveNetLandmarks(values,box){
   }
   return out;
 }
+
+// Tracking proposal only: 0.2 is a crop-selection threshold, never a displayed metric threshold.
+// Use source pixel geometry, keep a generous square around the whole detected body.
+export function focusCrop(points,width,height,size=192){
+  const full=letterbox(width,height,size);
+  const usable=p=>p&&[p.x,p.y,p.visibility].every(Number.isFinite)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1&&p.visibility>=.2;
+  if(![11,12].some(i=>usable(points?.[i]))||![23,24].some(i=>usable(points?.[i]))||![27,28].some(i=>usable(points?.[i])))return null;
+  const visible=Object.values(points).filter(usable);
+  if(visible.length<8)return null;
+  const xs=visible.map(p=>p.x*width),ys=visible.map(p=>p.y*height);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const spanX=maxX-minX,spanY=maxY-minY;
+  if(spanY<height*.12||spanX<width*.015)return null;
+  // More room above shoulders than below ankles, for the head. Padding beyond frame is zero.
+  const y0=minY-spanY*.20,y1=maxY+spanY*.12,x0=minX-spanX*.15,x1=maxX+spanX*.15;
+  const side=Math.max(x1-x0,y1-y0,Math.max(width,height)*.30);
+  if(side>=Math.max(width,height)*.95)return null;
+  const left=(x0+x1-side)/2,top=(y0+y1-side)/2;
+  return {coords:[top/height,left/width,(top+side)/height,(left+side)/width],
+    box:{size:full.size,w:width*size/side,h:height*size/side,left:-left*size/side,top:-top*size/side}};
+}
