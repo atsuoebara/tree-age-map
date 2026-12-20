@@ -58,9 +58,17 @@ test('top storefront is shared by signed-in and signed-out views and excluded pa
   const app=html.indexOf('<main id="appRoot">');
   const appEnd=html.indexOf('</main>',app);
   const footer=html.indexOf('<footer id="siteFooter">');
-  const footerEnd=html.indexOf('</footer>',footer);
   const linkIndex=html.indexOf('class="rr-amazon-storefront"');
-  assert.ok(auth>=0 && auth<app && app<appEnd && appEnd<footer && footer<linkIndex && linkIndex<footerEnd);
+  assert.ok(auth>=0 && auth<app && app<appEnd && appEnd<linkIndex && linkIndex<footer,
+    'top storefront must be outside both authentication regions and the hidden legacy footer');
+  assert.match(html,/html\.rrAtlasEmbedded \.rr-amazon-storefront,/,'do not introduce advertising inside Atlas embedded map');
+  assert.match(read('rr-site-nav.js'),/body > footer:not\(#rrGlobalFooter\),main > footer:not\(#rrGlobalFooter\)\{display:none!important\}/);
+  const block=[...html.matchAll(marker)][0][0];
+  for (const lang of ['ja','en']) assert.equal((block.match(new RegExp('data-art-lang="'+lang+'"','g'))||[]).length,2);
+  assert.ok(block.includes('適格販売') && block.includes('qualifying purchases'));
+  const build=html.match(/const APP_BUILD = '([^']+)'/)[1];
+  assert.ok(build>='2026.12.18.01');
+  assert.equal(build,read('sw.js').match(/const RR_BUILD = '([^']+)'/)[1]);
   assert.equal((html.match(marker)||[]).length,1);
   for (const p of ['privacy.html','terms.html','contact.html']) assert.ok(!read(p).includes('class="rr-amazon-storefront"'),p);
   const generator=read('scripts/generate-journal.mjs');
