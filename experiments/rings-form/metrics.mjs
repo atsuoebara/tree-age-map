@@ -5,6 +5,14 @@ export function sampleTimes(duration) {
   if (!Number.isFinite(duration) || duration < 3 || duration > 20) throw Error('duration');
   return Array.from({length: Math.floor((duration - 0.15)*10)}, (_,i)=> (i+1)/10);
 }
+// Sample only the chosen camera-view interval; timestamps stay relative to original video.
+export function selectedTimes(duration,start=0,end=duration) {
+  const full=sampleTimes(duration);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>duration||end-start<1.2-1e-8) throw Error('range');
+  const filtered=full.filter(t=>t>=start+1e-8&&t<=end+1e-8);
+  if(filtered.length<10)throw Error('range');
+  return filtered;
+}
 function point(p,w,h) {
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x<0 || p.x>1 || p.y<0 || p.y>1 || !Number.isFinite(p.visibility) || p.visibility<MIN_VISIBILITY) return null;
   return [p.x*w,p.y*h];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measure,summarize,sampleTimes} from './metrics.mjs';
+import {measure,summarize,sampleTimes,selectedTimes} from './metrics.mjs';
 function pose(points){const a=[];for(const [i,x,y,v=1] of points) a[i]={x,y,visibility:v};return a}
 test('horizontal pixel geometry, sign convention and aspect ratio',()=>{
   const p=pose([[11,.6,.3],[13,.6,.4],[15,.7,.4],[23,.5,.5],[25,.5,.7],[27,.6,.7]]);
@@ -22,4 +22,15 @@ test('no arbitrary scores; suppress sparse results and preserve negative/zero an
 test('strict duration bounds and monotonic limited sample count',()=>{
   for(const n of [NaN,2.99,20.01,Infinity])assert.throws(()=>sampleTimes(n));
   let a=sampleTimes(20);assert.ok(a.length<200);assert.ok(a.every((x,i)=>i===0||x>a[i-1]));assert.ok(a.at(-1)<20);
+});
+
+test('analysis range preserves original video time, reduces work, and enforces valid boundaries',()=>{
+ const full=sampleTimes(14.333333);
+ assert.deepEqual(selectedTimes(14.333333),full);
+ const selected=selectedTimes(14.333333,12,13.2);
+ assert.equal(selected.length,12);
+ assert.equal(selected[0],12.1);
+ assert.equal(selected.at(-1),13.2);
+ assert.ok(selected.length<full.length);
+ for(const [start,end] of [[0,.9],[3,2],[-1,3],[0,15],[NaN,3],[0,Infinity]])assert.throws(()=>selectedTimes(14.333333,start,end));
 });

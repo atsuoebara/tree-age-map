@@ -34,10 +34,17 @@ try{
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
   await page.goto(root);
   console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share,webgl2:!!document.createElement('canvas').getContext('webgl2'),webgl1:!!document.createElement('canvas').getContext('webgl')})));
-  async function analyze(input){
+  async function analyze(input,range){
     await page.locator('#file').setInputFiles(input);
     await page.waitForFunction(()=>!document.querySelector('#analyze').disabled||/^(動画を読み込めませんでした|3〜20秒|50MB)/.test(document.querySelector('#status').textContent),null,{timeout:15000});
     assert.equal(await page.locator('#analyze').isEnabled(),true,await page.locator('#status').innerText());
+    if(range){
+      await page.locator('#rangeStart').fill('2.9');
+      assert.equal(await page.locator('#analyze').isEnabled(),false);
+      await page.locator('#rangeStart').fill(String(range[0]));
+      await page.locator('#rangeEnd').fill(String(range[1]));
+      assert.equal(await page.locator('#analyze').isEnabled(),true);
+    }
     await page.locator('#analyze').click();
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
     const outcome=await page.locator('#status').innerText();
@@ -45,7 +52,7 @@ try{
     assert.equal(await page.locator('#analyze').isEnabled(),true,'analyze control must recover after model disposal');
     return page.locator('.metric strong').allInnerTexts();
   }
-  const positive=await analyze(pos);console.log('pose still fixture',positive);
+  const positive=await analyze(pos,[1,2.5]);assert.match(await page.locator('#sampleInfo').innerText(),/1\.1〜2\.5秒｜15 フレーム/);console.log('pose still fixture',positive);
   assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
   await page.waitForFunction(()=>!document.querySelector('#saveReport').disabled);
   const download=page.waitForEvent('download');await page.locator('#saveReport').click();
