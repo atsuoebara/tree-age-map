@@ -48,7 +48,7 @@ try{
           const d=ctx.getImageData(0,0,32,32).data;
           let min=255,max=0,sum=0,nonzero=0;
           for(let i=0;i<d.length;i+=4){const y=(d[i]+d[i+1]+d[i+2])/3;min=Math.min(min,y);max=Math.max(max,y);sum+=y;if(y>4)nonzero++;}
-          globalThis.rrFormFrameProbe.push({t:source.currentTime,width:source.videoWidth,height:source.videoHeight,min,max,mean:sum/1024,nonzero});
+          const rect=source.getBoundingClientRect();globalThis.rrFormFrameProbe.push({t:source.currentTime,width:source.videoWidth,height:source.videoHeight,min,max,mean:sum/1024,nonzero,viewport:{top:rect.top,bottom:rect.bottom,height:innerHeight}});
         }catch(e){globalThis.rrFormFrameProbe.push({error:e.name});}
       }
       return result;
@@ -56,6 +56,49 @@ try{
   });
   await page.goto(root);
   console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share,webgl2:!!document.createElement('canvas').getContext('webgl2'),webgl1:!!document.createElement('canvas').getContext('webgl')})));
+  // Use the exact app UI and official test clip before importing any model.
+  // Separate document preserves the original inference test and its failure conditions.
+  if(mp4){
+    try{
+      await page.locator('#file').setInputFiles(pos);
+      await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
+      const preflight=await page.evaluate(async()=>{
+        const v=document.querySelector('#video'),button=document.querySelector('#analyze');
+        const out=[];
+        async function seek(t){
+          if(!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-t)<.01)return;
+          await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>{cleanup();reject(Error('seek timeout'));},4000);
+            const cleanup=()=>{clearTimeout(timer);v.removeEventListener('seeked',done);v.removeEventListener('error',fail);};
+            const done=()=>{cleanup();resolve();};const fail=()=>{cleanup();reject(Error('video error'));};
+            v.addEventListener('seeked',done);v.addEventListener('error',fail);v.currentTime=t;
+          });
+        }
+        async function probe(mode,t,target){
+          target.scrollIntoView({block:'center',behavior:'instant'});
+          await new Promise(r=>setTimeout(r,150));
+          await seek(t);
+          const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+          const ctx=c.getContext('2d',{alpha:false});ctx.drawImage(v,0,0,c.width,c.height);
+          const p=document.createElement('canvas');p.width=32;p.height=32;
+          const g=p.getContext('2d',{alpha:false});g.drawImage(c,0,0,32,32);
+          const data=g.getImageData(0,0,32,32).data;let nonzero=0,sum=0;
+          for(let i=0;i<data.length;i+=4){const y=(data[i]+data[i+1]+data[i+2])/3;sum+=y;if(y>4)nonzero++;}
+          const rect=v.getBoundingClientRect();
+          out.push({mode,t:v.currentTime,ready:v.readyState,nonzero,mean:sum/1024,viewport:{top:rect.top,bottom:rect.bottom,height:innerHeight}});
+        }
+        try{
+          await probe('video-visible',1.1,v);
+          await probe('analysis-button-visible',1.2,button);
+          await probe('video-visible-again',1.3,v);
+        }catch(e){out.push({error:String(e)});}
+        return out;
+      });
+      console.log('RR_FORM_APP_MEDIA_PREFLIGHT '+JSON.stringify({engine,fixture:'positive-still',samples:preflight}));
+    }catch(e){console.log('RR_FORM_APP_MEDIA_PREFLIGHT '+JSON.stringify({engine,error:e.message}));}
+    await page.reload({waitUntil:'load'});
+    assert.ok(await page.locator('#analyze').isDisabled());
+  }
   async function analyze(input,range,fixture){
     await page.locator('#file').setInputFiles(input);
     await page.waitForFunction(()=>!document.querySelector('#analyze').disabled||/^(動画を読み込めませんでした|3〜20秒|50MB)/.test(document.querySelector('#status').textContent),null,{timeout:15000});
