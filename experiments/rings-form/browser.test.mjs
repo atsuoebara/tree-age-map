@@ -16,7 +16,7 @@ let browser,dir;
 try{
   for(let i=0;i<30;i++){try{if((await fetch(root)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   dir=await fs.mkdtemp(path.join(os.tmpdir(),'rr-form-fixtures-'));
-  browser=await (mp4?webkit:chromium).launch(mp4?{headless:true}:{headless:true,args:['--no-sandbox']});
+  browser=await (mp4?webkit:chromium).launch(mp4?{headless:false}:{headless:true,args:['--no-sandbox']});
   async function encode(name, args){
     const p=path.join(dir,name);
     const codec=mp4?['-c:v','libx264','-profile:v','baseline','-movflags','+faststart']:['-c:v','libvpx','-b:v','500k'];
@@ -31,7 +31,7 @@ try{
   page.on('pageerror',e=>console.log('pageerror',e.message));
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
   await page.goto(root);
-  console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share})));
+  console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share,webgl2:!!document.createElement('canvas').getContext('webgl2'),webgl1:!!document.createElement('canvas').getContext('webgl')})));
   async function analyze(input){
     await page.locator('#file').setInputFiles(input);
     await page.waitForFunction(()=>!document.querySelector('#analyze').disabled||/^(動画を読み込めませんでした|3〜20秒|50MB)/.test(document.querySelector('#status').textContent),null,{timeout:15000});

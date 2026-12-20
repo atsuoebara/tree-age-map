@@ -41,4 +41,5 @@ jobs:
         env:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
           RR_FORM_ENGINE: webkit
-        run: node browser.test.mjs
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a node browser.test.mjs
