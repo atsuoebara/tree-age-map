@@ -30,3 +30,8 @@ CIで別の一時ディレクトリに npm pack --ignore-scripts で固定版を
 ## G2.4 連続利用・試験の停止境界
 再試験run 50610533442は旧版WebKitで正例表示後、2回目のSDK処理でWASMメモリ範囲外エラー、その後ジョブが時間切れでキャンセルされた。候補試験には到達していない。旧版成功例はあるが連続利用の安定性は未成立。
 SDKのcloseが例外を出しても操作状態を必ず復帰し、closeに失敗した分析の結果を表示・共有しない。reset中も以前の分析が終了するまで新規起動を許可しない。例外時はページ再読込を案内する。SDK自体のメモリ不具合を修正したわけではない。自動試験の個別のハードタイムアウトと候補の独立実行条件を追加し、旧版WebKit失敗が候補の調査を遮断しないようにする。外部通信遮断、利用者データなし、本番未変更。
+
+## G2.5 代替候補 MoveNet（現行エンジン維持）
+- Google公式 [MoveNet.SinglePose model card](https://storage.googleapis.com/movenet/MoveNet.SinglePose%20Model%20Card.pdf) はモデルのApache 2.0を明記。公式[実装の定数](https://github.com/tensorflow/tfjs-models/blob/master/pose-detection/src/movenet/constants.ts) はLightning 4を指す。配布する実物の由来・通知・依存物とモデルの一致はリリース前に確認する。
+- 17点のうち肩・肘・手首・腰・膝・足首を同じ角度計算へ接続し、192pxの余白を逆変換。低信頼・範囲外・無効値を既存の品質ゲートで抑止。MoveNetのscoreはMediaPipe visibilityと同じ意味/精度ではないため閾値は仮値。足先/踵の追加点はない。
+- TensorFlow.js 4.22.0のCPU候補、公式Kaggleの版固定モデルのみを別フォルダへ取り、取得物の指紋・ライセンス情報を記録。初回の指紋取得であり、配布用固定・通知義務確認は次工程。ローカルのみのCSPと同じ動画テストで検証する。候補CPUの速度は未確認。モデル/SDKをリポジトリに入れず、現行依存・ゲート・本番・決済は変更しない。

@@ -70,3 +70,12 @@ jobs:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: timeout --kill-after=10s 300s xvfb-run -a node candidate-sdk-check.mjs
+      - name: MoveNet geometry mapping tests
+        if: ${{ !cancelled() }}
+        run: node --test movenet-adapter.test.mjs
+      - name: MoveNet isolated CPU candidate (no deployment)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: timeout --kill-after=10s 300s xvfb-run -a node movenet-check.mjs
