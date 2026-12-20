@@ -37,8 +37,10 @@ try {
   const notice=read(path.join(vendor,'NOTICE')).toString('utf8');
   assert.match(license,/Apache License/i);assert.match(license,/Version 2\.0/);
   assert.ok(notice.length>1000);
+  const noticeLines=notice.split(/\r?\n/);
+  const reviewLeads=noticeLines.flatMap((line,i)=>/GNU GENERAL PUBLIC LICENSE|Mozilla Public License|corresponding source|offer to provide source|source code must be made available/i.test(line)?[{line:i+1,context:noticeLines.slice(Math.max(0,i-3),i+4)}]:[]).slice(0,20);
   const categories=[['Apache',/Apache License/gi],['MIT',/MIT License|Permission is hereby granted, free of charge/gi],['BSD',/BSD [23]-Clause|Redistribution and use in source and binary forms/gi],['GPL',/GNU GENERAL PUBLIC LICENSE/gi],['LGPL',/GNU LESSER GENERAL PUBLIC LICENSE/gi],['MPL',/Mozilla Public License/gi],['source obligation',/corresponding source|offer to provide source|source code must be made available/gi],['copyright',/copyright/gi]];
-  console.log('CANDIDATE_NOTICE_EVIDENCE '+JSON.stringify({version,integrity,inventory:selected.map(p=>({path:p,bytes:fs.statSync(path.join(vendor,p)).size,sha256:hash(path.join(vendor,p))})),terms:categories.map(([term,regex])=>({term,occurrences:[...notice.matchAll(regex)].length})),noticeOpening:notice.split(/\r?\n/).slice(0,30),assetSizeWithin25MiB:used.every(p=>fs.statSync(path.join(vendor,p)).size<=25*1024*1024)}));
+  console.log('CANDIDATE_NOTICE_EVIDENCE '+JSON.stringify({version,integrity,inventory:selected.map(p=>({path:p,bytes:fs.statSync(path.join(vendor,p)).size,sha256:hash(path.join(vendor,p))})),terms:categories.map(([term,regex])=>({term,occurrences:[...notice.matchAll(regex)].length})),noticeOpening:noticeLines.slice(0,30),reviewLeads,assetSizeWithin25MiB:used.every(p=>fs.statSync(path.join(vendor,p)).size<=25*1024*1024)}));
   // Keyword counts are review leads, not a legal determination or a component-to-binary map.
   for(const p of ['app.mjs','metrics.mjs','index.html','style.css','pose_landmarker_lite.task','server.mjs','browser.test.mjs']){
     fs.copyFileSync(path.join(root,p),path.join(temp,p));
@@ -52,11 +54,25 @@ try {
   // Guard before any outbound request, not just after inference.
   const browserFile=path.join(temp,'browser.test.mjs');
   const source=read(browserFile).toString();
-  const patched=source.replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);","await page.route('**/*',route=>{const r=route.request();return r.method()==='GET'&&r.url().startsWith(root)?route.continue():route.abort();});\n  await page.goto(root);");
+  const patched=source
+    .replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'")
+    .replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>{globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]);});});
+  await page.route(/^https?:\\/\\//,route=>{const r=route.request();return r.method()==='GET'&&r.url().startsWith(root)?route.continue():route.abort();});
+  await page.goto(root);`)
+    .replace("console.log('PASS: '+engine+",`console.log('CANDIDATE_FUNCTIONAL_PASS '+engine);
+  // CSP-blocked requests may not fire Playwright's request event.
+  const violations=await page.evaluate(()=>globalThis.rrFormCspViolations);
+  console.log('CANDIDATE_CSP_VIOLATIONS '+engine+' '+JSON.stringify(violations));
+  assert.deepEqual(violations,[],'CSP violations: candidate not approved for isolated distribution');
+  console.log('PASS: '+engine+`);
   assert.notEqual(patched,source);fs.writeFileSync(browserFile,patched);
+  const results=[];
   for(const engine of ['chromium','webkit']){
     console.log('CANDIDATE_BROWSER '+engine);
-    run(process.execPath,['browser.test.mjs'],{stdio:'inherit',env:{...process.env,RR_FORM_ENGINE:engine,LIBGL_ALWAYS_SOFTWARE:'1'}});
+    const result=spawnSync(process.execPath,['browser.test.mjs'],{cwd:temp,stdio:'inherit',env:{...process.env,RR_FORM_ENGINE:engine,LIBGL_ALWAYS_SOFTWARE:'1'}});
+    results.push({engine,exit:result.status});if(result.error)console.log(result.error.message);
   }
+  console.log('CANDIDATE_RESULTS '+JSON.stringify(results));
+  assert.ok(results.every(r=>r.exit===0),'candidate failed; old version remains unchanged');
   console.log('CANDIDATE_COMPATIBILITY_PASS; no release approval');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}

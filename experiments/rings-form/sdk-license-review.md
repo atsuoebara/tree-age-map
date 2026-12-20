@@ -22,3 +22,7 @@ CIで別の一時ディレクトリに npm pack --ignore-scripts で固定版を
 固定アーカイブintegrity は `sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==`。G2.3ではこの値を取得物自体から再計算し、一時ディレクトリで必要なファイルのみ展開する。NOTICEの実物サイズ・SHA-256・冒頭・主要ライセンス語やソース義務関連語の出現を記録する（語の出現は適用関係や義務の結論ではない）。
 同じ一時ディレクトリにコピーした試作で、候補のvision WASMファイル構成に配信一覧を合わせ、旧版と同じChromium/WebKit合成試験を実行。ネットワークはローカルGET以外を試験中遮断し、試行があればテストは失敗する。新SDKのインストールスクリプト、実利用者動画、永続配備はなし。旧版のpackage.json/lock、owner gate、既存本番を変更しない。
 合成動画の機能確認であって、測定精度・iPhone実機・配布許可ではない。通知にソース提供等の追加義務の可能性があれば対応の根拠が明らかになるまで配布を保留する。候補の試験結果はCIログに記録し、むせによる確認に回す。
+
+### 初回試験 50610300919（候補不合格）
+アーカイブの完全一致、LICENSE/NOTICE実物、25MiB上限内を確認。旧版の全試験は成功。候補Chromiumは合成動画の分析/PNG保存/無人判定を完走したが、SDKのGoogle利用統計送信試行がCSPで遮断されたログを確認した。リクエスト記録だけではCSPで事前に拒否された試行を見落とすため、securitypolicyviolationを明示的に検査するよう修正。WebKitは動画読込失敗。HTTP以外のblob URLにも試験用の経路制限が及んだ可能性を切り分けるため、HTTP(S)だけを経路制限の対象とし、CSPは維持する。両ブラウザを独立して最後まで試験し、CSP違反は不合格として扱う。NOTICE内にGPL/MPL/ソース義務関連語があるため前後文脈も記録する。語の出現だけで該当ライセンス適用は断定しない。
+[公式プライバシー通知](https://developers.google.com/edge/mediapipe/solutions/privacy)、[web利用統計無効化要望 #6407](https://github.com/google-ai-edge/mediapipe/issues/6407) を参照。CSPは緩めず、SDKの書き換え・送信許可も行わない。
