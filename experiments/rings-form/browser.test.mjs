@@ -115,6 +115,8 @@ try{
     const outcome=await page.locator('#status').innerText();
     console.log('RR_FORM_DECODE_PROBE '+JSON.stringify({engine,fixture,samples:await page.evaluate(()=>globalThis.rrFormFrameProbe),outcome}));
     assert.ok(await page.locator('#result').isVisible(),outcome);
+    const probes=await page.evaluate(()=>globalThis.rrFormFrameProbe);
+    assert.ok(probes.length>0&&probes.every(p=>p.viewport&&p.viewport.top>=0&&p.viewport.bottom<=p.viewport.height+1),'analysis captures only visible video frames');
     await page.waitForFunction(()=>document.querySelector('#cancel').disabled && document.querySelector('#frameTime').textContent!=='—',null,{timeout:15000});
     assert.equal(await page.locator('#analyze').isDisabled(),true,'second model initialization blocked in same document');
     assert.equal(await page.locator('#file').isDisabled(),true);
