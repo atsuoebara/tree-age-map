@@ -63,3 +63,8 @@ jobs:
           RR_FORM_ENGINE: webkit
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: xvfb-run -a node browser.test.mjs
+      - name: Candidate 1.5.0 notice evidence and isolated browser compatibility
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a node candidate-sdk-check.mjs
