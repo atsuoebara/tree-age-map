@@ -52,7 +52,8 @@ try{
     await page.waitForFunction(()=>document.querySelector('#cancel').disabled && document.querySelector('#frameTime').textContent!=='—',null,{timeout:15000});
     assert.equal(await page.locator('#analyze').isDisabled(),true,'second model initialization blocked in same document');
     assert.equal(await page.locator('#file').isDisabled(),true);
-    assert.equal(await page.locator('#rangeSettings').isDisabled(),true);
+    assert.equal(await page.locator('#rangeSettings').evaluate(el=>el.disabled),true);
+    assert.equal(await page.locator('#rangeStart').isDisabled(),true);
     assert.match(await page.locator('#reset').innerText(),/次の分析/);
     const timing=JSON.parse(await page.locator('#analysisTiming').getAttribute('data-timing'));
     assert.equal(timing.frames,range?15:33);
