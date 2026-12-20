@@ -68,7 +68,7 @@ with tarfile.open("model.tar.gz","r:*") as t:
  const engineFile=path.join(temp,'movenet-engine.mjs');
  const engineCode=fs.readFileSync(engineFile,'utf8');
  const diagnostic=engineCode.replace('let tracking=null,frameIndex=0;','let tracking=null,frameIndex=0;').replace('const points=moveNetLandmarks(await single.data(),box);',`const raw=await single.data(); const points=moveNetLandmarks(raw,box);
-        if(frameIndex<=2||frameIndex===12){console.warn('MOVENET_SCORE_DIAGNOSTIC '+JSON.stringify({frameIndex,focused:!!focused,dimensions:[video.videoWidth,video.videoHeight],score:Array.from(raw).filter((_,i)=>i%3===2).map(x=>Number(x.toFixed(3))),mapped:points.map((p,i)=>[i,Number(p.visibility.toFixed(3))]).filter(Boolean)}));}`);
+        if(frameIndex<=2||frameIndex===12){console.warn('MOVENET_SCORE_DIAGNOSTIC '+JSON.stringify({frameIndex,focused:!!focused,dimensions:[sourceFrame.width,sourceFrame.height],score:Array.from(raw).filter((_,i)=>i%3===2).map(x=>Number(x.toFixed(3))),mapped:points.map((p,i)=>[i,Number(p.visibility.toFixed(3))]).filter(Boolean)}));}`);
  assert.notEqual(diagnostic,engineCode);fs.writeFileSync(engineFile,diagnostic);
  fs.mkdirSync(path.join(temp,'node_modules'));fs.symlinkSync(path.join(root,'node_modules','playwright'),path.join(temp,'node_modules','playwright'),'dir');
  const appFile=path.join(temp,'app.mjs'),app=fs.readFileSync(appFile,'utf8');

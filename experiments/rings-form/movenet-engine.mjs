@@ -10,12 +10,12 @@ export async function createMoveNet(){
   const model=await tf.loadGraphModel('/vendor/movenet/model.json');
   let tracking=null,frameIndex=0;
   return {
-    async detectForVideo(video){
+    async detectForVideo(sourceFrame){
       // Reacquire from the whole image each second to avoid following stale or exiting poses.
       const focused=frameIndex++%10===0?null:tracking;
-      const box=focused?.box||letterbox(video.videoWidth,video.videoHeight);
+      const box=focused?.box||letterbox(sourceFrame.width,sourceFrame.height);
       const input=tf.tidy(()=>{
-        const frame=tf.browser.fromPixels(video);
+        const frame=tf.browser.fromPixels(sourceFrame);
         if(focused)return tf.image.cropAndResize(frame.expandDims(0),tf.tensor2d([focused.coords]),tf.tensor1d([0],'int32'),[box.size,box.size],'bilinear',0).cast('int32');
         const resized=tf.image.resizeBilinear(frame,[box.h,box.w]);
         return tf.pad(resized,[[box.top,box.size-box.h-box.top],[box.left,box.size-box.w-box.left],[0,0]]).cast('int32').expandDims(0);
@@ -26,7 +26,7 @@ export async function createMoveNet(){
         const single=Array.isArray(output)?output.length===1?output[0]:null:output;
         if(!single||single.shape.join(',')!=='1,1,17,3')throw Error('MoveNet shape');
         const points=moveNetLandmarks(await single.data(),box);
-        tracking=focusCrop(points,video.videoWidth,video.videoHeight);
+        tracking=focusCrop(points,sourceFrame.width,sourceFrame.height);
         return {landmarks:[points]};
       }finally{if(output)tf.dispose(output);input.dispose();}
     },
