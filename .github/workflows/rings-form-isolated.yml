@@ -47,6 +47,7 @@ jobs:
             echo "Candidate registry retrieval failed: notice status UNKNOWN; no upgrade or deployment."
           fi
       - name: Prepare public official test assets (not user data)
+        id: prepare
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
           command -v ffmpeg || (apt-get update -qq && apt-get install -y -qq ffmpeg)
@@ -56,15 +57,16 @@ jobs:
       - name: Chromium VP8 browser inference and local GET-only smoke
         env:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
-        run: node browser.test.mjs
+        run: timeout --kill-after=10s 130s node browser.test.mjs
       - name: WebKit H264 MP4 browser inference and local GET-only smoke
         env:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
           RR_FORM_ENGINE: webkit
           LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a node browser.test.mjs
+        run: timeout --kill-after=10s 130s xvfb-run -a node browser.test.mjs
       - name: Candidate 1.5.0 notice evidence and isolated browser compatibility
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
           LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a node candidate-sdk-check.mjs
+        run: timeout --kill-after=10s 300s xvfb-run -a node candidate-sdk-check.mjs

@@ -13,6 +13,8 @@ const sample=process.env.RR_FORM_SAMPLE;
 if(!sample)throw Error('RR_FORM_SAMPLE is required (official sample still only)');
 const server=spawn(process.execPath,['server.mjs'],{stdio:'inherit'});
 let browser,dir;
+// Bound even a wedged browser/SDK cleanup; do not leave a CI job hanging.
+const hardLimit=setTimeout(()=>{console.error('BROWSER_TEST_HARD_TIMEOUT');server.kill('SIGKILL');process.exit(124);},115000);
 try{
   for(let i=0;i<30;i++){try{if((await fetch(root)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   dir=await fs.mkdtemp(path.join(os.tmpdir(),'rr-form-fixtures-'));
@@ -38,7 +40,9 @@ try{
     assert.equal(await page.locator('#analyze').isEnabled(),true,await page.locator('#status').innerText());
     await page.locator('#analyze').click();
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
-    assert.ok(await page.locator('#result').isVisible(),await page.locator('#status').innerText());
+    const outcome=await page.locator('#status').innerText();
+    assert.ok(await page.locator('#result').isVisible(),outcome);
+    assert.equal(await page.locator('#analyze').isEnabled(),true,'analyze control must recover after model disposal');
     return page.locator('.metric strong').allInnerTexts();
   }
   const positive=await analyze(pos);console.log('pose still fixture',positive);
@@ -51,4 +55,4 @@ try{
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
   console.log('PASS: '+engine+' '+ext+' positive/negative fixture, no non-local requests, mobile width');
-} finally {if(browser)await browser.close();server.kill();if(dir)await fs.rm(dir,{recursive:true,force:true});}
+} finally {try{if(browser)await browser.close();}finally{server.kill();if(dir)await fs.rm(dir,{recursive:true,force:true});clearTimeout(hardLimit);}}

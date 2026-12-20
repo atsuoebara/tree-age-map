@@ -6,7 +6,7 @@ const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'°':'—';
 function msg(s){status.textContent=s}
 function buttons(){const busy=!!active;$('analyze').disabled=busy||!ready;$('cancel').disabled=!busy;for(const id of ['file','direction','side','session'])$(id).disabled=busy;}
 function clearResults(){report=null;$('sendReport').disabled=true;$('saveReport').disabled=true;frames=[];result.hidden=true;overlay.hidden=true;progress.hidden=true;progress.value=0;reviewToken++;}
-function reset(){epoch++;active?.abort();active=null;ready=false;clearResults();video.pause();video.removeAttribute('src');video.load();if(url)URL.revokeObjectURL(url);url=null;video.hidden=true;$('empty').hidden=false;file.value='';buttons();msg('動画の選択を待っています。');}
+function reset(){epoch++;active?.abort();ready=false;clearResults();video.pause();video.removeAttribute('src');video.load();if(url)URL.revokeObjectURL(url);url=null;video.hidden=true;$('empty').hidden=false;file.value='';buttons();msg('動画の選択を待っています。');}
 function onceMedia(event,signal,timeout=12000){return new Promise((resolve,reject)=>{
  const cleanup=()=>{clearTimeout(timer);video.removeEventListener(event,success);video.removeEventListener('error',failure);signal?.removeEventListener('abort',abort)};
  const success=()=>{cleanup();resolve()};const failure=()=>{cleanup();reject(Error('動画を読み込めません'))};const abort=()=>{cleanup();reject(new DOMException('Aborted','AbortError'))};
@@ -44,6 +44,8 @@ $('reset').addEventListener('click',reset);
 $('cancel').addEventListener('click',()=>active?.abort());
 scrub.addEventListener('input',()=>void review(scrub.value));
 $('analyze').addEventListener('click',async()=>{if(!ready||active)return;const control=new AbortController();active=control;const token=epoch;clearResults();buttons();progress.hidden=false;msg('端末内の分析モデルを準備中…');let model;
+ // Only a successfully disposed model can publish results. A fault is recoverable by reload.
+ const closeModel=()=>{const instance=model;model=null;instance?.close();};
  try{
    const {FilesetResolver,PoseLandmarker}=await import('/vendor/vision_bundle.mjs');
    const vision=await FilesetResolver.forVisionTasks('/vendor/wasm');
@@ -54,8 +56,8 @@ $('analyze').addEventListener('click',async()=>{if(!ready||active)return;const c
    if(control.signal.aborted||token!==epoch)throw new DOMException('Aborted','AbortError');
    const times=sampleTimes(video.duration),side=$('side').value,direction=$('direction').value,session=$('session').value,local=[];
    for(const [i,t] of times.entries()){await seek(t,control.signal);if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const detected=model.detectForVideo(video,t*1000);local.push({t,...measure(detected.landmarks?.[0],video.videoWidth,video.videoHeight,side,direction)});progress.value=(i+1)/times.length;msg('分析中 '+(i+1)+' / '+times.length);await new Promise(r=>setTimeout(r,0));}
-   if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');frames=local;active=null;showResults(session);msg('分析完了。有効な測定のみを表示しました。');
- }catch(e){if(token===epoch){clearResults();msg(e.name==='AbortError'?'分析を中止しました。':'分析できませんでした。モデルの準備・動画の形式を確認してください。');console.warn('Rings Form:',e.name,e.message)}}
- finally{model?.close();if(active===control)active=null;if(token===epoch)buttons();}
+   if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');closeModel();frames=local;active=null;showResults(session);msg('分析完了。有効な測定のみを表示しました。');
+ }catch(e){if(token===epoch){clearResults();msg(e.name==='AbortError'?'分析を中止しました。':'分析できませんでした。動画を選び直すか、ページを開き直してください。');console.warn('Rings Form:',e.name,e.message)}}
+ finally{try{closeModel();}catch(e){console.warn('Rings Form cleanup:',e.name,e.message);if(token===epoch){clearResults();msg('分析できませんでした。ページを開き直してください。');}}finally{if(active===control)active=null;buttons();}}
 });
 window.addEventListener('pagehide',()=>{reset()});

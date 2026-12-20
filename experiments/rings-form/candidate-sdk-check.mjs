@@ -69,7 +69,7 @@ try {
   const results=[];
   for(const engine of ['chromium','webkit']){
     console.log('CANDIDATE_BROWSER '+engine);
-    const result=spawnSync(process.execPath,['browser.test.mjs'],{cwd:temp,stdio:'inherit',env:{...process.env,RR_FORM_ENGINE:engine,LIBGL_ALWAYS_SOFTWARE:'1'}});
+    const result=spawnSync(process.execPath,['browser.test.mjs'],{cwd:temp,stdio:'inherit',timeout:125000,killSignal:'SIGKILL',env:{...process.env,RR_FORM_ENGINE:engine,LIBGL_ALWAYS_SOFTWARE:'1'}});
     results.push({engine,exit:result.status});if(result.error)console.log(result.error.message);
   }
   console.log('CANDIDATE_RESULTS '+JSON.stringify(results));
