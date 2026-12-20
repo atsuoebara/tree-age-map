@@ -8,6 +8,13 @@
 <p>真横から、全身が画面内に入るように水平なカメラで撮影してください。1人のみ・3〜20秒・50MB以内。分析値は2Dの推定です。</p>
 <div class="row"><label class="file" for="file">動画を選択 / 撮影<input type="file" id="file" accept="video/*"></label><button id="reset" type="button">クリア</button></div>
 <div class="stage"><video id="video" playsinline muted preload="metadata" hidden></video><canvas id="overlay" hidden aria-label="推定骨格の表示"></canvas><p id="empty">動画を選択するとここに表示されます</p></div>
+<section id="frameReview" class="frame-review" hidden aria-label="コマ送り分析">
+<h3>コマ送りで確認</h3>
+<div class="frame-nav"><button id="framePrev" type="button" disabled aria-label="前の分析フレーム">◀ 前へ</button><output id="frameTime" aria-live="polite">—</output><button id="frameNext" type="button" disabled aria-label="次の分析フレーム">次へ ▶</button></div>
+<label class="scrub">分析フレームの位置<input id="scrub" type="range" min="0" max="0" value="0" step="1"></label>
+<div class="frame-values" id="frameData"><div><span>前傾</span><strong id="frameTrunk">—</strong></div><div><span>肘の内角</span><strong id="frameElbow">—</strong></div><div><span>膝の内角</span><strong id="frameKnee">—</strong></div></div>
+<p id="frameComment" role="status"></p><p class="note">約0.1秒ごとの分析フレームです。動画の全コマではありません。角度は撮影方向に依存する2D推定値です。</p>
+</section>
 <fieldset id="rangeSettings" disabled hidden><legend>分析する区間</legend>
 <p>真横から全身が見える、他の人が映らない区間を選びます。1.2秒以上。短い区間では走り全体を評価できません。</p>
 <div class="options"><label>開始（秒）<input id="rangeStart" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label><label>終了（秒）<input id="rangeEnd" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label></div>
@@ -19,8 +26,7 @@
 </section>
 <section class="panel" id="result" hidden><h2>分析結果</h2><p id="sampleInfo"></p>
 <div class="metrics" id="metrics"></div>
-<label class="scrub">分析したフレームを確認 <input id="scrub" type="range" min="0" max="0" value="0" step="1"><output id="frameTime"></output></label>
-<p id="frameData"></p>
+
 <h3>前傾角度の推移</h3><canvas id="chart" width="660" height="200" aria-label="時刻別前傾角度"></canvas>
 <div class="row"><button id="sendReport" type="button" disabled>本人へ送る</button><button id="saveReport" type="button" disabled>レポート画像を保存</button></div><p>共有する前に撮影された方の同意を得てください。レポートには動画や顔、名前、位置情報は含まれません。送信先は端末の共有画面から選びます。</p>
 <p class="note">前傾は鉛直線からの体幹の角度。進行方向への傾きを正、後傾を負とします。肘・膝は関節の内角。撮影条件によって誤差があり、数値の大小で良し悪しを判定しません。</p>

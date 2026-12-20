@@ -1,12 +1,12 @@
 import {measure,summarize,sampleTimes,selectedTimes} from './metrics.mjs';
 const $=id=>document.getElementById(id),video=$('video'),overlay=$('overlay'),file=$('file'),status=$('status'),result=$('result'),progress=$('progress'),scrub=$('scrub');
-let url=null, epoch=0, active=null, frames=[],reviewToken=0,ready=false,report=null,previewing=false;
+let url=null, epoch=0, active=null, frames=[],reviewToken=0,ready=false,report=null,previewing=false,reviewing=null;
 const labels={trunk:'体幹の前傾',elbow:'肘の内角',knee:'膝の内角'};
 const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'°':'—';
 function msg(s){status.textContent=s}
-function buttons(){const busy=!!active||previewing;let valid=false;try{if(ready){readTimes();valid=true;}}catch{}$('analyze').disabled=busy||!ready||!valid;$('rangeSettings').disabled=busy||!ready;$('cancel').disabled=!active;for(const id of ['file','direction','side','session'])$(id).disabled=busy;}
-function clearResults(){report=null;$('sendReport').disabled=true;$('saveReport').disabled=true;frames=[];result.hidden=true;overlay.hidden=true;progress.hidden=true;progress.value=0;reviewToken++;}
-function reset(){epoch++;active?.abort();ready=false;$('rangeSettings').hidden=true;clearResults();video.pause();video.removeAttribute('src');video.load();if(url)URL.revokeObjectURL(url);url=null;video.hidden=true;$('empty').hidden=false;file.value='';buttons();msg('動画の選択を待っています。');}
+function buttons(){const busy=!!active||previewing||!!reviewing;let valid=false;try{if(ready){readTimes();valid=true;}}catch{}$('analyze').disabled=busy||!ready||!valid;$('rangeSettings').disabled=busy||!ready;$('cancel').disabled=!active;for(const id of ['file','direction','side','session'])$(id).disabled=busy;frameButtons();}
+function clearResults(){reviewing?.abort();reviewing=null;$('frameReview').hidden=true;clearFrameDisplay();report=null;$('sendReport').disabled=true;$('saveReport').disabled=true;frames=[];result.hidden=true;overlay.hidden=true;progress.hidden=true;progress.value=0;reviewToken++;}
+function reset(){epoch++;active?.abort();active=null;previewing=false;ready=false;$('rangeSettings').hidden=true;clearResults();video.pause();video.removeAttribute('src');video.load();if(url)URL.revokeObjectURL(url);url=null;video.hidden=true;$('empty').hidden=false;file.value='';buttons();msg('動画の選択を待っています。');}
 function onceMedia(event,signal,timeout=12000){return new Promise((resolve,reject)=>{
  const cleanup=()=>{clearTimeout(timer);video.removeEventListener(event,success);video.removeEventListener('error',failure);signal?.removeEventListener('abort',abort)};
  const success=()=>{cleanup();resolve()};const failure=()=>{cleanup();reject(Error('動画を読み込めません'))};const abort=()=>{cleanup();reject(new DOMException('Aborted','AbortError'))};
@@ -15,15 +15,34 @@ function onceMedia(event,signal,timeout=12000){return new Promise((resolve,rejec
 });}
 async function seek(t,signal){if(signal?.aborted)throw new DOMException('Aborted','AbortError');if(!video.seeking&&video.readyState>=2&&Math.abs(video.currentTime-t)<.01)return;const p=onceMedia('seeked',signal);video.currentTime=t;await p;}
 function readTimes(){const start=$('rangeStart').valueAsNumber,end=$('rangeEnd').valueAsNumber;return selectedTimes(video.duration,start,end);}
-function updateRange(){if(!ready||active||previewing)return;clearResults();let times;try{times=readTimes();$('rangeInfo').textContent=times.length+' フレームを分析予定';}catch{$('rangeInfo').textContent='動画内で1.2秒以上の有効な区間を選んでください。';}buttons();}
+function updateRange(){if(!ready||active||previewing||reviewing)return;clearResults();let times;try{times=readTimes();$('rangeInfo').textContent=times.length+' フレームを分析予定';}catch{$('rangeInfo').textContent='動画内で1.2秒以上の有効な区間を選んでください。';}buttons();}
 function fullRange(){const end=Math.floor(video.duration*10+1e-8)/10;$('rangeStart').max=String(end);$('rangeEnd').max=String(end);$('rangeStart').value='0';$('rangeEnd').value=String(end);updateRange();}
 for(const id of ['rangeStart','rangeEnd'])$(id).addEventListener('input',updateRange);
 $('rangeFull').addEventListener('click',fullRange);
-for(const [button,field] of [['previewStart','rangeStart'],['previewEnd','rangeEnd']])$(button).addEventListener('click',async()=>{if(!ready||active||previewing)return;const t=$(field).valueAsNumber;if(!Number.isFinite(t)||t<0||t>video.duration)return;const token=epoch;previewing=true;buttons();overlay.hidden=true;try{await seek(Math.min(t,video.duration-.05));}catch{if(token===epoch)msg('プレビューを表示できません。');}finally{if(token===epoch){previewing=false;buttons();}}});
+for(const [button,field] of [['previewStart','rangeStart'],['previewEnd','rangeEnd']])$(button).addEventListener('click',async()=>{if(!ready||active||previewing||reviewing)return;const t=$(field).valueAsNumber;if(!Number.isFinite(t)||t<0||t>video.duration)return;const token=epoch;previewing=true;buttons();clearFrameDisplay('区間のプレビュー中。コマ送りで分析結果に戻れます。');try{await seek(Math.min(t,video.duration-.05));}catch{if(token===epoch)msg('プレビューを表示できません。');}finally{if(token===epoch){previewing=false;buttons();}}});
 function drawFrame(f){const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;overlay.width=w;overlay.height=h;const g=overlay.getContext('2d');g.clearRect(0,0,w,h);g.lineWidth=Math.max(2,w*.005);g.strokeStyle='#ff4da5';g.fillStyle='#fff';for(const [i,j] of [[0,1],[1,2],[0,3],[3,4],[4,5]]){const a=f.points[i],b=f.points[j];if(!a||!b)continue;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}for(const p of f.points){if(!p)continue;g.beginPath();g.arc(...p,Math.max(3,w*.007),0,Math.PI*2);g.fill()}overlay.hidden=false;}
 function drawChart(){const c=$('chart'),g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);const vals=frames.map(f=>f.trunk).filter(Number.isFinite);g.font='14px system-ui';g.fillStyle='#655c61';if(summarize(frames,'trunk').mean===null){g.fillText('有効フレームが不足しています',15,35);return}const min=Math.min(0,...vals)-5,max=Math.max(0,...vals)+5;const t0=frames[0].t,t1=frames.at(-1).t;const x=t=>36+(t-t0)/(t1-t0)*(w-52),y=v=>14+(max-v)/(max-min)*(h-42);g.strokeStyle='#c6bfc2';g.beginPath();g.moveTo(36,y(0));g.lineTo(w-16,y(0));g.stroke();g.fillText('0°',5,y(0)+4);g.fillText(t0.toFixed(1)+'s',36,h-8);g.fillText(frames.at(-1).t.toFixed(1)+'s',w-53,h-8);g.fillText(max.toFixed(0)+'°',2,17);g.fillText(min.toFixed(0)+'°',2,h-24);g.strokeStyle='#a12460';g.lineWidth=3;let last=false;g.beginPath();for(const f of frames){if(!Number.isFinite(f.trunk)){last=false;continue}if(last)g.lineTo(x(f.t),y(f.trunk));else g.moveTo(x(f.t),y(f.trunk));last=true;}g.stroke();}
-async function review(n){const i=Number(n),f=frames[i];if(!f||active)return;const token=++reviewToken;try{await seek(f.t);if(token!==reviewToken)return;drawFrame(f);$('frameTime').textContent=f.t.toFixed(1)+' 秒';$('frameData').textContent=Object.keys(labels).map(k=>labels[k]+' '+fmt(f[k])).join(' / ');}catch{if(token===reviewToken){overlay.hidden=true;msg('フレームを表示できません。');}}}
-function showResults(session){const box=$('metrics');box.replaceChildren();for(const [key,label] of Object.entries(labels)){const s=summarize(frames,key),d=document.createElement('div');d.className='metric';const title=document.createElement('span');title.textContent=label;const n=document.createElement('strong');n.textContent=fmt(s.mean);const details=document.createElement('small');details.textContent=s.mean===null?'有効フレーム不足':('範囲 '+fmt(s.min)+'〜'+fmt(s.max));const cov=document.createElement('small');cov.textContent='有効 '+Math.round(s.coverage*100)+'%';d.append(title,n,details,cov);box.append(d)}$('sampleInfo').textContent=session+'｜'+frames[0].t.toFixed(1)+'〜'+frames.at(-1).t.toFixed(1)+'秒｜'+frames.length+' フレーム（約10回/秒）';scrub.max=String(frames.length-1);const best=frames.findIndex(f=>Number.isFinite(f.trunk));scrub.value=String(Math.max(0,best));result.hidden=false;drawChart();void makeReport(session,frames);void review(scrub.value);}
+const frameIds={trunk:'frameTrunk',elbow:'frameElbow',knee:'frameKnee'};
+function clearFrameDisplay(message=''){overlay.hidden=true;$('frameTime').textContent='—';for(const id of Object.values(frameIds))$(id).textContent='—';$('frameComment').textContent=message;}
+function frameButtons(){const i=Number(scrub.value),busy=!!active||previewing||!!reviewing||!frames.length;scrub.disabled=busy;$('framePrev').disabled=busy||i<=0;$('frameNext').disabled=busy||i>=frames.length-1;}
+async function review(n){
+ const i=Number(n),f=frames[i];if(!Number.isInteger(i)||!f||active||previewing||reviewing)return;
+ const token=++reviewToken,localEpoch=epoch,controller=new AbortController();reviewing=controller;scrub.value=String(i);clearFrameDisplay('フレームを表示中…');buttons();
+ try{
+  await seek(f.t,controller.signal);
+  if(token!==reviewToken||localEpoch!==epoch||controller.signal.aborted)return;
+  if(Math.abs(video.currentTime-f.t)>.05)throw Error('frame mismatch');
+  drawFrame(f);$('frameTime').textContent=f.t.toFixed(1)+'秒｜'+(i+1)+'/'+frames.length;
+  for(const [key,id] of Object.entries(frameIds))$(id).textContent=fmt(f[key]);
+  const parts=[];
+  if(Number.isFinite(f.trunk))parts.push(f.trunk>0?'体幹は進行方向に'+fmt(f.trunk)+'傾いています。':f.trunk<0?'体幹は進行方向と反対に'+fmt(Math.abs(f.trunk))+'傾いています。':'体幹は画面上で鉛直です。');
+  const missing=Object.keys(frameIds).filter(k=>!Number.isFinite(f[k])).map(k=>labels[k]);
+  if(missing.length)parts.push(missing.join('・')+'はこのコマでは測定できません。');
+  $('frameComment').textContent=parts.join(' ');
+ }catch{if(token===reviewToken&&localEpoch===epoch){clearFrameDisplay('フレームを表示できませんでした。前後のコマをお試しください。');}}
+ finally{if(reviewing===controller){reviewing=null;buttons();}}
+}
+function showResults(session){const box=$('metrics');box.replaceChildren();for(const [key,label] of Object.entries(labels)){const s=summarize(frames,key),d=document.createElement('div');d.className='metric';const title=document.createElement('span');title.textContent=label;const n=document.createElement('strong');n.textContent=fmt(s.mean);const details=document.createElement('small');details.textContent=s.mean===null?'有効フレーム不足':('範囲 '+fmt(s.min)+'〜'+fmt(s.max));const cov=document.createElement('small');cov.textContent='有効 '+Math.round(s.coverage*100)+'%';d.append(title,n,details,cov);box.append(d)}$('sampleInfo').textContent=session+'｜'+frames[0].t.toFixed(1)+'〜'+frames.at(-1).t.toFixed(1)+'秒｜'+frames.length+' フレーム（約10回/秒）';scrub.max=String(frames.length-1);const best=frames.findIndex(f=>Number.isFinite(f.trunk));scrub.value=String(Math.max(0,best));result.hidden=false;$('frameReview').hidden=false;drawChart();void makeReport(session,frames);void review(scrub.value);}
 async function makeReport(session,data){
  const canvas=document.createElement('canvas');canvas.width=760;canvas.height=640;const g=canvas.getContext('2d');
  g.fillStyle='#f7f4f1';g.fillRect(0,0,760,640);g.fillStyle='#a12460';g.font='bold 25px system-ui, sans-serif';g.fillText("Runner's Rings",30,38);
@@ -48,8 +67,10 @@ $('sendReport').addEventListener('click',async()=>{if(!report||!navigator.share|
 file.addEventListener('change',async()=>{const selected=file.files?.[0];if(!selected)return;reset();if(selected.size>50*1024*1024){msg('50MB以内の動画を選んでください。');return}const token=epoch;try{url=URL.createObjectURL(selected);const loaded=onceMedia('loadedmetadata');video.src=url;video.load();await loaded;if(token!==epoch)return;sampleTimes(video.duration);if(!video.videoWidth||!video.videoHeight)throw Error('動画のサイズが不明です');video.hidden=false;$('empty').hidden=true;ready=true;$('rangeSettings').hidden=false;fullRange();msg(video.duration.toFixed(1)+'秒。分析区間・進行方向・カメラ側を選んでください。');}catch(e){if(token!==epoch)return;reset();msg(e.message==='duration'?'3〜20秒の動画を選んでください。':'動画を読み込めませんでした。別の動画をお試しください。');}});
 $('reset').addEventListener('click',reset);
 $('cancel').addEventListener('click',()=>active?.abort());
-scrub.addEventListener('input',()=>void review(scrub.value));
-$('analyze').addEventListener('click',async()=>{if(!ready||active||previewing)return;let times;try{times=readTimes();}catch{return;}const control=new AbortController();active=control;const token=epoch;clearResults();buttons();progress.hidden=false;msg('端末内の分析モデルを準備中…');let model;
+scrub.addEventListener('change',()=>void review(scrub.value));
+$('framePrev').addEventListener('click',()=>void review(Number(scrub.value)-1));
+$('frameNext').addEventListener('click',()=>void review(Number(scrub.value)+1));
+$('analyze').addEventListener('click',async()=>{if(!ready||active||previewing||reviewing)return;let times;try{times=readTimes();}catch{return;}const control=new AbortController();active=control;const token=epoch;clearResults();buttons();progress.hidden=false;msg('端末内の分析モデルを準備中…');let model;
  // Only a successfully disposed model can publish results. A fault is recoverable by reload.
  const closeModel=()=>{const instance=model;model=null;instance?.close();};
  try{

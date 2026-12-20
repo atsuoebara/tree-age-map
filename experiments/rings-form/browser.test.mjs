@@ -49,16 +49,31 @@ try{
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
     const outcome=await page.locator('#status').innerText();
     assert.ok(await page.locator('#result').isVisible(),outcome);
-    assert.equal(await page.locator('#analyze').isEnabled(),true,'analyze control must recover after model disposal');
+    await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
+    assert.equal(await page.locator('#analyze').isEnabled(),true,'analyze control must recover after model disposal and frame review');
     return page.locator('.metric strong').allInnerTexts();
   }
   const positive=await analyze(pos,[1,2.5]);assert.match(await page.locator('#sampleInfo').innerText(),/1\.1〜2\.5秒｜15 フレーム/);console.log('pose still fixture',positive);
   assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
+  assert.ok(await page.locator('#frameReview').isVisible());
+  const seekFrame=async n=>{
+    await page.locator('#scrub').evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event('change',{bubbles:true}));},n);
+    await page.waitForFunction(n=>document.querySelector('#frameTime').textContent.endsWith('｜'+(n+1)+'/15'),n);
+    assert.ok(Math.abs(await page.locator('#video').evaluate(v=>v.currentTime)-(1.1+n*.1))<.051);
+  };
+  await seekFrame(0);
+  assert.equal(await page.locator('#framePrev').isDisabled(),true);
+  await page.locator('#frameNext').click();
+  await page.waitForFunction(()=>document.querySelector('#frameTime').textContent==='1.2秒｜2/15');
+  await page.locator('#framePrev').click();
+  await page.waitForFunction(()=>document.querySelector('#frameTime').textContent==='1.1秒｜1/15');
+  await seekFrame(14);
+  assert.equal(await page.locator('#frameNext').isDisabled(),true);
   await page.waitForFunction(()=>!document.querySelector('#saveReport').disabled);
   const download=page.waitForEvent('download');await page.locator('#saveReport').click();
   const saved=await download;assert.equal(saved.suggestedFilename(),'rings-form-report.png');
-  await page.locator('#reset').click();assert.equal(await page.locator('#result').isVisible(),false);
-  const negative=await analyze(empty);assert.deepEqual(negative,['—','—','—']);
+  await page.locator('#reset').click();assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);
+  const negative=await analyze(empty);assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
   console.log('PASS: '+engine+' '+ext+' positive/negative fixture, no non-local requests, mobile width');
