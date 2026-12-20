@@ -47,7 +47,10 @@ $('analyze').addEventListener('click',async()=>{if(!ready||active)return;const c
  try{
    const {FilesetResolver,PoseLandmarker}=await import('/vendor/vision_bundle.mjs');
    const vision=await FilesetResolver.forVisionTasks('/vendor/wasm');
-   model=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6,minTrackingConfidence:.6});
+   // Supply a dedicated DOM canvas: avoid SDK-chosen OffscreenCanvas on WebKit.
+   // Never reuse the visible 2D overlay/chart canvas as a GL context.
+   const inferenceCanvas=document.createElement('canvas');
+   model=await PoseLandmarker.createFromOptions(vision,{canvas:inferenceCanvas,baseOptions:{modelAssetPath:'/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6,minTrackingConfidence:.6});
    if(control.signal.aborted||token!==epoch)throw new DOMException('Aborted','AbortError');
    const times=sampleTimes(video.duration),side=$('side').value,direction=$('direction').value,session=$('session').value,local=[];
    for(const [i,t] of times.entries()){await seek(t,control.signal);if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const detected=model.detectForVideo(video,t*1000);local.push({t,...measure(detected.landmarks?.[0],video.videoWidth,video.videoHeight,side,direction)});progress.value=(i+1)/times.length;msg('分析中 '+(i+1)+' / '+times.length);await new Promise(r=>setTimeout(r,0));}
