@@ -5,7 +5,7 @@ const labels={trunk:'体幹の前傾',elbow:'肘の内角',knee:'膝の内角'};
 const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'°':'—';
 function msg(s){status.textContent=s}
 function buttons(){const busy=!!active||previewing||!!reviewing;let valid=false;try{if(ready){readTimes();valid=true;}}catch{}$('analyze').disabled=busy||!ready||!valid;$('rangeSettings').disabled=busy||!ready;$('cancel').disabled=!active;for(const id of ['file','direction','side','session'])$(id).disabled=busy;frameButtons();}
-function clearResults(){reviewing?.abort();reviewing=null;$('frameReview').hidden=true;clearFrameDisplay();report=null;$('sendReport').disabled=true;$('saveReport').disabled=true;frames=[];result.hidden=true;overlay.hidden=true;progress.hidden=true;progress.value=0;reviewToken++;}
+function clearResults(){$('analysisTiming').textContent='';delete $('analysisTiming').dataset.timing;reviewing?.abort();reviewing=null;$('frameReview').hidden=true;clearFrameDisplay();report=null;$('sendReport').disabled=true;$('saveReport').disabled=true;frames=[];result.hidden=true;overlay.hidden=true;progress.hidden=true;progress.value=0;reviewToken++;}
 function reset(){epoch++;active?.abort();active=null;previewing=false;ready=false;$('rangeSettings').hidden=true;clearResults();video.pause();video.removeAttribute('src');video.load();if(url)URL.revokeObjectURL(url);url=null;video.hidden=true;$('empty').hidden=false;file.value='';buttons();msg('動画の選択を待っています。');}
 function onceMedia(event,signal,timeout=12000){return new Promise((resolve,reject)=>{
  const cleanup=()=>{clearTimeout(timer);video.removeEventListener(event,success);video.removeEventListener('error',failure);signal?.removeEventListener('abort',abort)};
@@ -43,6 +43,7 @@ async function review(n){
  finally{if(reviewing===controller){reviewing=null;buttons();}}
 }
 function showResults(session){const box=$('metrics');box.replaceChildren();for(const [key,label] of Object.entries(labels)){const s=summarize(frames,key),d=document.createElement('div');d.className='metric';const title=document.createElement('span');title.textContent=label;const n=document.createElement('strong');n.textContent=fmt(s.mean);const details=document.createElement('small');details.textContent=s.mean===null?'有効フレーム不足':('範囲 '+fmt(s.min)+'〜'+fmt(s.max));const cov=document.createElement('small');cov.textContent='有効 '+Math.round(s.coverage*100)+'%';d.append(title,n,details,cov);box.append(d)}$('sampleInfo').textContent=session+'｜'+frames[0].t.toFixed(1)+'〜'+frames.at(-1).t.toFixed(1)+'秒｜'+frames.length+' フレーム（約10回/秒）';scrub.max=String(frames.length-1);const best=frames.findIndex(f=>Number.isFinite(f.trunk));scrub.value=String(Math.max(0,best));result.hidden=false;$('frameReview').hidden=false;drawChart();void makeReport(session,frames);void review(scrub.value);}
+function showTiming(timing){const el=$('analysisTiming');const sec=n=>(n/1000).toFixed(2)+' 秒';el.textContent='分析時間 '+sec(timing.totalMs)+'（準備 '+sec(timing.setupMs)+'・動画読み込み '+sec(timing.seekMs)+'・骨格検出 '+sec(timing.inferenceMs)+'・終了処理 '+sec(timing.cleanupMs)+'）';el.dataset.timing=JSON.stringify(timing);}
 async function makeReport(session,data){
  const canvas=document.createElement('canvas');canvas.width=760;canvas.height=640;const g=canvas.getContext('2d');
  g.fillStyle='#f7f4f1';g.fillRect(0,0,760,640);g.fillStyle='#a12460';g.font='bold 25px system-ui, sans-serif';g.fillText("Runner's Rings",30,38);
@@ -70,7 +71,7 @@ $('cancel').addEventListener('click',()=>active?.abort());
 scrub.addEventListener('change',()=>void review(scrub.value));
 $('framePrev').addEventListener('click',()=>void review(Number(scrub.value)-1));
 $('frameNext').addEventListener('click',()=>void review(Number(scrub.value)+1));
-$('analyze').addEventListener('click',async()=>{if(!ready||active||previewing||reviewing)return;let times;try{times=readTimes();}catch{return;}const control=new AbortController();active=control;const token=epoch;clearResults();buttons();progress.hidden=false;msg('端末内の分析モデルを準備中…');let model;
+$('analyze').addEventListener('click',async()=>{if(!ready||active||previewing||reviewing)return;let times;try{times=readTimes();}catch{return;}const control=new AbortController();active=control;const token=epoch;clearResults();buttons();progress.hidden=false;msg('端末内の分析モデルを準備中…');let model;const started=performance.now(),timing={frames:times.length,setupMs:0,seekMs:0,inferenceMs:0,cleanupMs:0,totalMs:0};
  // Only a successfully disposed model can publish results. A fault is recoverable by reload.
  const closeModel=()=>{const instance=model;model=null;instance?.close();};
  try{
@@ -81,9 +82,10 @@ $('analyze').addEventListener('click',async()=>{if(!ready||active||previewing||r
    const inferenceCanvas=document.createElement('canvas');
    model=await PoseLandmarker.createFromOptions(vision,{canvas:inferenceCanvas,baseOptions:{modelAssetPath:'/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6,minTrackingConfidence:.6});
    if(control.signal.aborted||token!==epoch)throw new DOMException('Aborted','AbortError');
+   timing.setupMs=performance.now()-started;
    const side=$('side').value,direction=$('direction').value,session=$('session').value,local=[];
-   for(const [i,t] of times.entries()){await seek(t,control.signal);if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const detected=model.detectForVideo(video,t*1000);local.push({t,...measure(detected.landmarks?.[0],video.videoWidth,video.videoHeight,side,direction)});progress.value=(i+1)/times.length;msg('分析中 '+(i+1)+' / '+times.length);await new Promise(r=>setTimeout(r,0));}
-   if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');closeModel();frames=local;active=null;showResults(session);msg('分析完了。有効な測定のみを表示しました。');
+   for(const [i,t] of times.entries()){const seekStart=performance.now();await seek(t,control.signal);timing.seekMs+=performance.now()-seekStart;if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const inferenceStart=performance.now();const detected=model.detectForVideo(video,t*1000);timing.inferenceMs+=performance.now()-inferenceStart;local.push({t,...measure(detected.landmarks?.[0],video.videoWidth,video.videoHeight,side,direction)});progress.value=(i+1)/times.length;msg('分析中 '+(i+1)+' / '+times.length+'（経過 '+((performance.now()-started)/1000).toFixed(1)+' 秒）');await new Promise(r=>setTimeout(r,0));}
+   if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const cleanupStart=performance.now();closeModel();timing.cleanupMs=performance.now()-cleanupStart;timing.totalMs=performance.now()-started;frames=local;active=null;showResults(session);showTiming(timing);msg('分析完了。有効な測定のみを表示しました。');
  }catch(e){if(token===epoch){clearResults();msg(e.name==='AbortError'?'分析を中止しました。':'分析できませんでした。動画を選び直すか、ページを開き直してください。');console.warn('Rings Form:',e.name,e.message)}}
  finally{try{closeModel();}catch(e){console.warn('Rings Form cleanup:',e.name,e.message);if(token===epoch){clearResults();msg('分析できませんでした。ページを開き直してください。');}}finally{if(active===control)active=null;buttons();}}
 });

@@ -34,7 +34,7 @@ try{
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
   await page.goto(root);
   console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share,webgl2:!!document.createElement('canvas').getContext('webgl2'),webgl1:!!document.createElement('canvas').getContext('webgl')})));
-  async function analyze(input,range){
+  async function analyze(input,range,fixture){
     await page.locator('#file').setInputFiles(input);
     await page.waitForFunction(()=>!document.querySelector('#analyze').disabled||/^(動画を読み込めませんでした|3〜20秒|50MB)/.test(document.querySelector('#status').textContent),null,{timeout:15000});
     assert.equal(await page.locator('#analyze').isEnabled(),true,await page.locator('#status').innerText());
@@ -51,9 +51,16 @@ try{
     assert.ok(await page.locator('#result').isVisible(),outcome);
     await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
     assert.equal(await page.locator('#analyze').isEnabled(),true,'analyze control must recover after model disposal and frame review');
+    const timing=JSON.parse(await page.locator('#analysisTiming').getAttribute('data-timing'));
+    assert.equal(timing.frames,range?15:33);
+    const phases=['setupMs','seekMs','inferenceMs','cleanupMs'];
+    for(const k of [...phases,'totalMs'])assert.ok(Number.isFinite(timing[k])&&timing[k]>=0,k);
+    assert.ok(timing.totalMs+.5>=phases.reduce((sum,k)=>sum+timing[k],0),'total must include measured phases');
+    assert.ok(timing.totalMs>0&&timing.inferenceMs>0);
+    console.log('RR_FORM_TIMING '+JSON.stringify({engine,fixture,...timing}));
     return page.locator('.metric strong').allInnerTexts();
   }
-  const positive=await analyze(pos,[1,2.5]);assert.match(await page.locator('#sampleInfo').innerText(),/1\.1〜2\.5秒｜15 フレーム/);console.log('pose still fixture',positive);
+  const positive=await analyze(pos,[1,2.5],'positive-still');assert.match(await page.locator('#sampleInfo').innerText(),/1\.1〜2\.5秒｜15 フレーム/);console.log('pose still fixture',positive);
   assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
   assert.ok(await page.locator('#frameReview').isVisible());
   const seekFrame=async n=>{
@@ -72,8 +79,8 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#saveReport').disabled);
   const download=page.waitForEvent('download');await page.locator('#saveReport').click();
   const saved=await download;assert.equal(saved.suggestedFilename(),'rings-form-report.png');
-  await page.locator('#reset').click();assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);
-  const negative=await analyze(empty);assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
+  await page.locator('#reset').click();assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);
+  const negative=await analyze(empty,null,'empty');assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
   console.log('PASS: '+engine+' '+ext+' positive/negative fixture, no non-local requests, mobile width');
