@@ -14,6 +14,19 @@ function onceMedia(event,signal,timeout=12000){return new Promise((resolve,rejec
  if(signal?.aborted){abort();return}video.addEventListener(event,success,{once:true});video.addEventListener('error',failure,{once:true});signal?.addEventListener('abort',abort,{once:true});
 });}
 async function seek(t,signal){if(signal?.aborted)throw new DOMException('Aborted','AbortError');if(!video.seeking&&video.readyState>=2&&Math.abs(video.currentTime-t)<.01)return;const p=onceMedia('seeked',signal);video.currentTime=t;await p;}
+// Start muted playback once to prime platform decoding, then pause for accurate seeks.
+async function primeVideo(signal){
+ let timer,frameId;
+ try{
+  if(signal.aborted)throw new DOMException('Aborted','AbortError');
+  await Promise.race([video.play(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('video playback unavailable')),3000);})]);
+  clearTimeout(timer);
+  if(typeof video.requestVideoFrameCallback==='function')await new Promise(resolve=>{
+   frameId=video.requestVideoFrameCallback(()=>resolve());timer=setTimeout(resolve,1000);
+  });
+  if(signal.aborted)throw new DOMException('Aborted','AbortError');
+ }finally{clearTimeout(timer);if(frameId!==undefined)video.cancelVideoFrameCallback?.(frameId);video.pause();}
+}
 function readTimes(){const start=$('rangeStart').valueAsNumber,end=$('rangeEnd').valueAsNumber;return selectedTimes(video.duration,start,end);}
 function updateRange(){if(!ready||active||previewing||reviewing||analysisAttempted)return;clearResults();let times;try{times=readTimes();$('rangeInfo').textContent=times.length+' フレームを分析予定';}catch{$('rangeInfo').textContent='動画内で1.2秒以上の有効な区間を選んでください。';}buttons();}
 function fullRange(){const end=Math.floor(video.duration*10+1e-8)/10;$('rangeStart').max=String(end);$('rangeEnd').max=String(end);$('rangeStart').value='0';$('rangeEnd').value=String(end);updateRange();}
@@ -75,6 +88,8 @@ $('analyze').addEventListener('click',async()=>{if(!ready||active||previewing||r
  // Only a successfully disposed model can publish results. A fault is recoverable by reload.
  const closeModel=()=>{const instance=model;model=null;instance?.close();};
  try{
+   await primeVideo(control.signal);
+   if(token!==epoch)throw new DOMException('Aborted','AbortError');
    const {FilesetResolver,PoseLandmarker}=await import('/vendor/vision_bundle.mjs');
    const vision=await FilesetResolver.forVisionTasks('/vendor/wasm');
    // Supply a dedicated DOM canvas: avoid SDK-chosen OffscreenCanvas on WebKit.
@@ -87,9 +102,10 @@ $('analyze').addEventListener('click',async()=>{if(!ready||active||previewing||r
    // Copy the decoded frame into a dedicated 2D canvas instead of passing a live video texture to the SDK.
    const frameCanvas=document.createElement('canvas');frameCanvas.width=video.videoWidth;frameCanvas.height=video.videoHeight;
    const frameContext=frameCanvas.getContext('2d',{alpha:false});if(!frameContext)throw Error('frame canvas unavailable');
-   for(const [i,t] of times.entries()){const seekStart=performance.now();await seek(t,control.signal);timing.seekMs+=performance.now()-seekStart;if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const inferenceStart=performance.now();if(video.seeking||video.readyState<2||Math.abs(video.currentTime-t)>.05)throw Error('decoded frame unavailable');frameContext.drawImage(video,0,0,frameCanvas.width,frameCanvas.height);const detected=model.detectForVideo(frameCanvas,t*1000);timing.inferenceMs+=performance.now()-inferenceStart;local.push({t,...measure(detected.landmarks?.[0],video.videoWidth,video.videoHeight,side,direction)});progress.value=(i+1)/times.length;msg('分析中 '+(i+1)+' / '+times.length+'（経過 '+((performance.now()-started)/1000).toFixed(1)+' 秒）');await new Promise(r=>setTimeout(r,0));}
-   if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const cleanupStart=performance.now();closeModel();timing.cleanupMs=performance.now()-cleanupStart;timing.totalMs=performance.now()-started;frames=local;active=null;showResults(session);showTiming(timing);msg('分析完了。有効な測定のみを表示しました。別の分析は「次の分析」から。');
- }catch(e){if(token===epoch){clearResults();msg(e.name==='AbortError'?'分析を中止しました。「次の分析」で開き直せます。':'分析できませんでした。「次の分析」でページを開き直してください。');console.warn('Rings Form:',e.name,e.message)}}
+   const probeCanvas=document.createElement('canvas');probeCanvas.width=16;probeCanvas.height=16;const probeContext=probeCanvas.getContext('2d',{alpha:false,willReadFrequently:true});if(!probeContext)throw Error('frame probe unavailable');let darkFrames=0;
+   for(const [i,t] of times.entries()){const seekStart=performance.now();await seek(t,control.signal);timing.seekMs+=performance.now()-seekStart;if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');const inferenceStart=performance.now();if(video.seeking||video.readyState<2||Math.abs(video.currentTime-t)>.05)throw Error('decoded frame unavailable');frameContext.drawImage(video,0,0,frameCanvas.width,frameCanvas.height);probeContext.drawImage(frameCanvas,0,0,16,16);const pixels=probeContext.getImageData(0,0,16,16).data;let dark=true;for(let k=0;k<pixels.length;k+=4){if(Math.max(pixels[k],pixels[k+1],pixels[k+2])>4){dark=false;break;}}let landmarks;if(dark){darkFrames++;}else{const detected=model.detectForVideo(frameCanvas,t*1000);landmarks=detected.landmarks?.[0];}timing.inferenceMs+=performance.now()-inferenceStart;local.push({t,...measure(landmarks,video.videoWidth,video.videoHeight,side,direction)});progress.value=(i+1)/times.length;msg('分析中 '+(i+1)+' / '+times.length+'（経過 '+((performance.now()-started)/1000).toFixed(1)+' 秒）');await new Promise(r=>setTimeout(r,0));}
+   if(token!==epoch||control.signal.aborted)throw new DOMException('Aborted','AbortError');if(darkFrames===times.length)throw Error('all frames dark');const cleanupStart=performance.now();closeModel();timing.cleanupMs=performance.now()-cleanupStart;timing.totalMs=performance.now()-started;frames=local;active=null;showResults(session);showTiming(timing);msg('分析完了。有効な測定のみを表示しました。別の分析は「次の分析」から。');
+ }catch(e){if(token===epoch){clearResults();msg(e.name==='AbortError'?'分析を中止しました。「次の分析」で開き直せます。':e.message==='all frames dark'?'分析できませんでした。映像が暗すぎるか、端末で映像を読み出せません。別の動画をお試しください。':'分析できませんでした。「次の分析」でページを開き直してください。');console.warn('Rings Form:',e.name,e.message)}}
  finally{try{closeModel();}catch(e){console.warn('Rings Form cleanup:',e.name,e.message);if(token===epoch){clearResults();msg('分析できませんでした。ページを開き直してください。');}}finally{if(active===control)active=null;buttons();}}
 });
 window.addEventListener('pagehide',()=>{reset()});

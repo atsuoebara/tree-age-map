@@ -27,7 +27,8 @@ try{
   }
   const ext=mp4?'mp4':'webm';
   const pos=await encode('pose.'+ext,['-loop','1','-i',sample,'-vf','scale=640:-2']);
-  const empty=await encode('empty.'+ext,['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
+  const empty=await encode('empty.'+ext,['-f','lavfi','-i','color=gray:s=320x240:d=3.5']);
+  const black=await encode('black.'+ext,['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const requests=[];page.on('request',r=>requests.push([r.method(),r.url()]));
   page.on('pageerror',e=>console.log('pageerror',e.message));
@@ -69,6 +70,7 @@ try{
     await page.locator('#analyze').click();
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
     const outcome=await page.locator('#status').innerText();
+    console.log('RR_FORM_DECODE_PROBE '+JSON.stringify({engine,fixture,samples:await page.evaluate(()=>globalThis.rrFormFrameProbe),outcome}));
     assert.ok(await page.locator('#result').isVisible(),outcome);
     await page.waitForFunction(()=>document.querySelector('#cancel').disabled && document.querySelector('#frameTime').textContent!=='—',null,{timeout:15000});
     assert.equal(await page.locator('#analyze').isDisabled(),true,'second model initialization blocked in same document');
@@ -83,7 +85,6 @@ try{
     assert.ok(timing.totalMs+.5>=phases.reduce((sum,k)=>sum+timing[k],0),'total must include measured phases');
     assert.ok(timing.totalMs>0&&timing.inferenceMs>0);
     console.log('RR_FORM_TIMING '+JSON.stringify({engine,fixture,...timing}));
-    console.log('RR_FORM_DECODE_PROBE '+JSON.stringify({engine,fixture,samples:await page.evaluate(()=>globalThis.rrFormFrameProbe)}));
     return page.locator('.metric strong').allInnerTexts();
   }
   const positive=await analyze(pos,[1,2.5],'positive-still');assert.match(await page.locator('#sampleInfo').innerText(),/1\.1〜2\.5秒｜15 フレーム/);console.log('pose still fixture',positive);
@@ -109,6 +110,16 @@ try{
   assert.equal(await page.locator('#analyze').isDisabled(),true);
   assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);
   const negative=await analyze(empty,null,'empty');assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
+  await Promise.all([page.waitForNavigation({waitUntil:'load',timeout:15000}),page.locator('#reset').click()]);
+  await page.locator('#file').setInputFiles(black);
+  await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
+  await page.locator('#analyze').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('分析できませんでした'),null,{timeout:30000});
+  assert.match(await page.locator('#status').innerText(),/映像が暗すぎるか/);
+  assert.equal(await page.locator('#result').isVisible(),false);
+  assert.equal(await page.locator('#saveReport').isDisabled(),true);
+  assert.equal(await page.locator('#sendReport').isDisabled(),true);
+  console.log('RR_FORM_DARK_FAIL_CLOSED '+engine);
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
   assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
