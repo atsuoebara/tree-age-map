@@ -47,3 +47,7 @@ Atsuoの発言：「今回はお金を払ってでも使いたくなる機能」
 
 ## G2.1 配信候補
 本人限定HTTPS方式の選定・合成ゲート試験は [iphone-delivery-plan.md](iphone-delivery-plan.md) に記載。未配備・未承認。既存本番の変更なし。
+
+
+## G2.2 SDKライセンス追加調査
+[SDKライセンス調査記録](sdk-license-review.md)。旧版WASMの同一性を固定し、最新版候補は通知ファイルの存在のみ別枠で調べる。依存版の変更・新SDK実行・配備は行わない。

@@ -26,6 +26,26 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm test
+      - name: Verify exact currently used SDK assets
+        run: sha256sum --check --strict sdk-0.10.21.sha256
+      - name: Inspect candidate SDK notice inventory (no install or execution)
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          if npm pack @mediapipe/tasks-vision@1.5.0 --ignore-scripts --json --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org > inventory.json; then
+            node --input-type=module -e '
+              import fs from "node:fs";
+              const [pkg]=JSON.parse(fs.readFileSync("inventory.json","utf8"));
+              if(pkg.name!=="@mediapipe/tasks-vision"||pkg.version!=="1.5.0") throw Error("unexpected package");
+              const files=pkg.files??[];
+              const notice=files.filter(f=>/licen[cs]e|notice|copyright|third[-_ ]?party|sbom|attribution|\.spdx|cyclonedx/i.test(f.path));
+              console.log(JSON.stringify({candidate:pkg.name,version:pkg.version,integrity:pkg.integrity,fileCount:files.length,noticeCandidates:notice,allFiles:files.map(f=>f.path)},null,2));
+              console.log("Presence of files is not a redistribution approval.");
+            '
+          else
+            echo "Candidate registry retrieval failed: notice status UNKNOWN; no upgrade or deployment."
+          fi
       - name: Prepare public official test assets (not user data)
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
