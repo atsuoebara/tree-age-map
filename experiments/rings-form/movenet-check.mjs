@@ -31,6 +31,7 @@ try{
  assert.match(fs.readFileSync(actualLicense,'utf8'),/Apache License/i);
  const meta=JSON.parse(fs.readFileSync(path.join(vendor,'package.json'),'utf8'));
  assert.equal(meta.license,'Apache-2.0');
+ assert.equal(digest(path.join(vendor,bundlePath)),'a1f9e32fd9b373cf394905050cf0c8c66238b34925846c065db00d2a34d1c040');
  console.log('MOVENET_SDK '+JSON.stringify({version:pkg.version,integrity:pkg.integrity,bundlePath,jsSha256:digest(path.join(vendor,bundlePath)),licenseSha256:digest(actualLicense),licenseOrigin:rootLicense?'npm-root-file':'upstream-source-tag-only',noticeCandidates}));
  const url='https://www.kaggle.com/api/v1/models/google/movenet/tfJs/singlepose-lightning/4/download';
  run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','60','--max-filesize','35000000',url,'-o','model.tar.gz']);
@@ -59,6 +60,15 @@ with tarfile.open("model.tar.gz","r:*") as t:
  for(const p of graphFiles)assert.equal(digest(path.join(modelDir,p)),expectedGraph[p],p);
  console.log('MOVENET_GRAPH '+JSON.stringify(graphFiles.map(p=>({path:p,bytes:fs.statSync(path.join(modelDir,p)).size,sha256:digest(path.join(modelDir,p))}))));
  for(const p of ['app.mjs','metrics.mjs','index.html','style.css','server.mjs','browser.test.mjs','movenet-engine.mjs','movenet-adapter.mjs'])fs.copyFileSync(path.join(root,p),path.join(temp,p));
+ // Public upstream TF.js fixture, only used in this isolated candidate.
+ const fixtureUrl='https://raw.githubusercontent.com/tensorflow/tfjs-models/c731b9ebbd6f4c9e8bf99b0df76bbdbf9c25b07f/pose-detection/test_data/pose.jpg';
+ const fixturePath=path.join(temp,'tfjs-pose.jpg');
+ run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','30','--max-filesize','5000000',fixtureUrl,'-o',fixturePath]);
+ console.log('MOVENET_FIXTURE '+JSON.stringify({url:fixtureUrl,sha256:digest(fixturePath)}));
+ const engineFile=path.join(temp,'movenet-engine.mjs');
+ const engineCode=fs.readFileSync(engineFile,'utf8');
+ const diagnostic=engineCode.replace('const model=await tf.loadGraphModel','let firstFrame=true;\n  const model=await tf.loadGraphModel').replace('return {landmarks:[moveNetLandmarks(await single.data(),box)]};',`const raw=await single.data(); const points=moveNetLandmarks(raw,box);\n        if(firstFrame){firstFrame=false;console.log('MOVENET_SCORE_DIAGNOSTIC '+JSON.stringify({dimensions:[video.videoWidth,video.videoHeight],box,score:Array.from(raw).filter((_,i)=>i%3===2).map(x=>Number(x.toFixed(3))),mapped:points.map((p,i)=>[i,Number(p.visibility.toFixed(3))]).filter(Boolean)}));}\n        return {landmarks:[points]};`);
+ assert.notEqual(diagnostic,engineCode);fs.writeFileSync(engineFile,diagnostic);
  fs.mkdirSync(path.join(temp,'node_modules'));fs.symlinkSync(path.join(root,'node_modules','playwright'),path.join(temp,'node_modules','playwright'),'dir');
  const appFile=path.join(temp,'app.mjs'),app=fs.readFileSync(appFile,'utf8');
  const start=app.indexOf("   const {FilesetResolver,PoseLandmarker}"),end=app.indexOf("   if(control.signal.aborted",start);
@@ -69,15 +79,15 @@ with tarfile.open("model.tar.gz","r:*") as t:
  const files=[['/','index.html'],['/index.html','index.html'],...['style.css','app.mjs','metrics.mjs','movenet-engine.mjs','movenet-adapter.mjs'].map(p=>['/'+p,p]),['/vendor/tf.es2017.js','vendor/'+bundlePath],...['model.json',...new Set(shards)].map(p=>['/vendor/movenet/'+p,'vendor/movenet/'+p])];
  fs.writeFileSync(serverFile,server.slice(0,a)+'const files=new Map('+JSON.stringify(files)+');\n'+server.slice(b).replace("const types={","const types={'.json':'application/json','.bin':'application/octet-stream',"));
  const browserFile=path.join(temp,'browser.test.mjs'),browser=fs.readFileSync(browserFile,'utf8');
- const patched=browser.replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]));});
+ const patched=browser.replace("assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');","const hasPositive=positive.some(v=>v!=='—');console.log('MOVENET_POSITIVE '+engine+' '+hasPositive);").replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]));});
   await page.route(/^https?:\\/\\//,route=>{const r=route.request();return r.method()==='GET'&&r.url().startsWith(root)?route.continue():route.abort();});
-  await page.goto(root);`).replace("console.log('PASS: '+engine+",`assert.deepEqual(await page.evaluate(()=>globalThis.rrFormCspViolations),[],'external attempts not permitted');
+  await page.goto(root);`).replace("console.log('PASS: '+engine+",`assert.deepEqual(await page.evaluate(()=>globalThis.rrFormCspViolations),[],'external attempts not permitted');\n  assert.ok(hasPositive,'expected at least one valid sample metric');
   console.log('MOVENET_FUNCTIONAL_PASS '+engine);
   console.log('PASS: '+engine+`);
  assert.notEqual(patched,browser);fs.writeFileSync(browserFile,patched);
  const results=[];
  for(const engine of ['chromium','webkit']){
-   const r=spawnSync(process.execPath,['browser.test.mjs'],{cwd:temp,stdio:'inherit',timeout:125000,killSignal:'SIGKILL',env:{...process.env,RR_FORM_ENGINE:engine,LIBGL_ALWAYS_SOFTWARE:'1'}});results.push({engine,exit:r.status});if(r.error)console.log(r.error.message);
+   const r=spawnSync(process.execPath,['browser.test.mjs'],{cwd:temp,stdio:'inherit',timeout:125000,killSignal:'SIGKILL',env:{...process.env,RR_FORM_ENGINE:engine,RR_FORM_SAMPLE:fixturePath,LIBGL_ALWAYS_SOFTWARE:'1'}});results.push({engine,exit:r.status});if(r.error)console.log(r.error.message);
  }
  console.log('MOVENET_RESULTS '+JSON.stringify(results));
  assert.ok(results.every(r=>r.exit===0),'MoveNet candidate incomplete or failed');
