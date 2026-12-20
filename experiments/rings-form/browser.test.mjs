@@ -49,8 +49,11 @@ try{
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
     const outcome=await page.locator('#status').innerText();
     assert.ok(await page.locator('#result').isVisible(),outcome);
-    await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
-    assert.equal(await page.locator('#analyze').isEnabled(),true,'analyze control must recover after model disposal and frame review');
+    await page.waitForFunction(()=>document.querySelector('#cancel').disabled && document.querySelector('#frameTime').textContent!=='—',null,{timeout:15000});
+    assert.equal(await page.locator('#analyze').isDisabled(),true,'second model initialization blocked in same document');
+    assert.equal(await page.locator('#file').isDisabled(),true);
+    assert.equal(await page.locator('#rangeSettings').isDisabled(),true);
+    assert.match(await page.locator('#reset').innerText(),/次の分析/);
     const timing=JSON.parse(await page.locator('#analysisTiming').getAttribute('data-timing'));
     assert.equal(timing.frames,range?15:33);
     const phases=['setupMs','seekMs','inferenceMs','cleanupMs'];
@@ -79,7 +82,10 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#saveReport').disabled);
   const download=page.waitForEvent('download');await page.locator('#saveReport').click();
   const saved=await download;assert.equal(saved.suggestedFilename(),'rings-form-report.png');
-  await page.locator('#reset').click();assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);
+  await Promise.all([page.waitForNavigation({waitUntil:'load',timeout:15000}),page.locator('#reset').click()]);
+  assert.equal(await page.locator('#file').isEnabled(),true);
+  assert.equal(await page.locator('#analyze').isDisabled(),true);
+  assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);
   const negative=await analyze(empty,null,'empty');assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
