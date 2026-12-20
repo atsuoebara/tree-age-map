@@ -64,6 +64,11 @@ jobs:
           RR_FORM_ENGINE: webkit
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: timeout --kill-after=10s 130s xvfb-run -a node browser.test.mjs
+      - name: WebKit media-only codec diagnostic (no SDK)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: timeout --kill-after=5s 60s xvfb-run -a node media-codec-probe.mjs
       - name: Candidate 1.5.0 notice evidence and isolated browser compatibility
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
