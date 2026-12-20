@@ -16,11 +16,18 @@ try{
  assert.equal('sha512-'+digest(packageArchive,'sha512','base64'),pkg.integrity);
  const vendor=path.join(temp,'vendor');fs.mkdirSync(vendor);
  const names=pkg.files.map(f=>f.path);
- assert.ok(names.includes('dist/tf.min.js'));assert.ok(names.includes('LICENSE'));
- run('tar',['-xzf',packageArchive,'-C',vendor,'--strip-components=1','package/dist/tf.min.js','package/LICENSE','package/package.json']);
+ assert.ok(names.includes('dist/tf.min.js'));
+ const noticeCandidates=names.filter(n=>/licen[cs]e|notice|copyright|third[-_ ]?party|sbom/i.test(n));
+ const rootLicense=names.find(n=>/^LICENSE(?:\\.txt|\\.md)?$/i.test(n));
+ console.log('MOVENET_PACKAGE_NOTICE '+JSON.stringify({rootLicense:rootLicense||null,noticeCandidates}));
+ run('tar',['-xzf',packageArchive,'-C',vendor,'--strip-components=1','package/dist/tf.min.js','package/package.json',...(rootLicense?['package/'+rootLicense]:[])]);
+ // Only a local compatibility experiment. Source license is not a bundled-notice approval.
+ if(!rootLicense)run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','30','https://raw.githubusercontent.com/tensorflow/tfjs/tfjs-v4.22.0/LICENSE','-o',path.join(vendor,'SOURCE-LICENSE')]);
+ const actualLicense=path.join(vendor,rootLicense||'SOURCE-LICENSE');
+ assert.match(fs.readFileSync(actualLicense,'utf8'),/Apache License/i);
  const meta=JSON.parse(fs.readFileSync(path.join(vendor,'package.json'),'utf8'));
  assert.equal(meta.license,'Apache-2.0');
- console.log('MOVENET_SDK '+JSON.stringify({version:pkg.version,integrity:pkg.integrity,jsSha256:digest(path.join(vendor,'dist','tf.min.js')),licenseSha256:digest(path.join(vendor,'LICENSE')),noticeCandidates:names.filter(n=>/licen[cs]e|notice|copyright|third[-_ ]?party|sbom/i.test(n))}));
+ console.log('MOVENET_SDK '+JSON.stringify({version:pkg.version,integrity:pkg.integrity,jsSha256:digest(path.join(vendor,'dist','tf.min.js')),licenseSha256:digest(actualLicense),licenseOrigin:rootLicense?'npm-root-file':'upstream-source-tag-only',noticeCandidates}));
  const url='https://www.kaggle.com/api/v1/models/google/movenet/tfJs/singlepose-lightning/4/download';
  run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','60','--max-filesize','35000000',url,'-o','model.tar.gz']);
  console.log('MOVENET_ARCHIVE '+JSON.stringify({url,sha256:digest(path.join(temp,'model.tar.gz')),bytes:fs.statSync(path.join(temp,'model.tar.gz')).size}));

@@ -35,3 +35,5 @@ SDKのcloseが例外を出しても操作状態を必ず復帰し、closeに失�
 - Google公式 [MoveNet.SinglePose model card](https://storage.googleapis.com/movenet/MoveNet.SinglePose%20Model%20Card.pdf) はモデルのApache 2.0を明記。公式[実装の定数](https://github.com/tensorflow/tfjs-models/blob/master/pose-detection/src/movenet/constants.ts) はLightning 4を指す。配布する実物の由来・通知・依存物とモデルの一致はリリース前に確認する。
 - 17点のうち肩・肘・手首・腰・膝・足首を同じ角度計算へ接続し、192pxの余白を逆変換。低信頼・範囲外・無効値を既存の品質ゲートで抑止。MoveNetのscoreはMediaPipe visibilityと同じ意味/精度ではないため閾値は仮値。足先/踵の追加点はない。
 - TensorFlow.js 4.22.0のCPU候補、公式Kaggleの版固定モデルのみを別フォルダへ取り、取得物の指紋・ライセンス情報を記録。初回の指紋取得であり、配布用固定・通知義務確認は次工程。ローカルのみのCSPと同じ動画テストで検証する。候補CPUの速度は未確認。モデル/SDKをリポジトリに入れず、現行依存・ゲート・本番・決済は変更しない。
+
+初回run 50622579794：MoveNet座標テスト3件・現行MediaPipe両ブラウザ合格。TF.js 4.22.0 npmに大文字のルートLICENSEがないため候補試験停止。上流タグ `tfjs-v4.22.0` のLICENSEは確認できた。次はファイル名違いも調査し、ルートライセンスがなければ上流タグの実物を取得・記録して隔離した機能検証のみ行う。配布物の第三者通知確認は別の未解決事項として残す。
