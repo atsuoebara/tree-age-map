@@ -32,6 +32,27 @@ try{
   const requests=[];page.on('request',r=>requests.push([r.method(),r.url()]));
   page.on('pageerror',e=>console.log('pageerror',e.message));
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
+  // Synthetic test fixtures only: inspect the exact video-to-canvas copy used by the app.
+  // No image bytes or user data are logged; only three tiny aggregate pixel summaries per document.
+  await page.addInitScript(()=>{
+    const original=CanvasRenderingContext2D.prototype.drawImage;
+    globalThis.rrFormFrameProbe=[];
+    CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
+      const result=original.call(this,source,...args);
+      if(source instanceof HTMLVideoElement&&globalThis.rrFormFrameProbe.length<3){
+        try{
+          const probe=document.createElement('canvas');probe.width=32;probe.height=32;
+          const ctx=probe.getContext('2d',{alpha:false});
+          original.call(ctx,this.canvas,0,0,32,32);
+          const d=ctx.getImageData(0,0,32,32).data;
+          let min=255,max=0,sum=0,nonzero=0;
+          for(let i=0;i<d.length;i+=4){const y=(d[i]+d[i+1]+d[i+2])/3;min=Math.min(min,y);max=Math.max(max,y);sum+=y;if(y>4)nonzero++;}
+          globalThis.rrFormFrameProbe.push({t:source.currentTime,width:source.videoWidth,height:source.videoHeight,min,max,mean:sum/1024,nonzero});
+        }catch(e){globalThis.rrFormFrameProbe.push({error:e.name});}
+      }
+      return result;
+    };
+  });
   await page.goto(root);
   console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share,webgl2:!!document.createElement('canvas').getContext('webgl2'),webgl1:!!document.createElement('canvas').getContext('webgl')})));
   async function analyze(input,range,fixture){
@@ -62,10 +83,10 @@ try{
     assert.ok(timing.totalMs+.5>=phases.reduce((sum,k)=>sum+timing[k],0),'total must include measured phases');
     assert.ok(timing.totalMs>0&&timing.inferenceMs>0);
     console.log('RR_FORM_TIMING '+JSON.stringify({engine,fixture,...timing}));
+    console.log('RR_FORM_DECODE_PROBE '+JSON.stringify({engine,fixture,samples:await page.evaluate(()=>globalThis.rrFormFrameProbe)}));
     return page.locator('.metric strong').allInnerTexts();
   }
   const positive=await analyze(pos,[1,2.5],'positive-still');assert.match(await page.locator('#sampleInfo').innerText(),/1\.1〜2\.5秒｜15 フレーム/);console.log('pose still fixture',positive);
-  assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
   assert.ok(await page.locator('#frameReview').isVisible());
   const seekFrame=async n=>{
     await page.locator('#scrub').evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event('change',{bubbles:true}));},n);
@@ -90,5 +111,6 @@ try{
   const negative=await analyze(empty,null,'empty');assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
+  assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
   console.log('PASS: '+engine+' '+ext+' positive/negative fixture, no non-local requests, mobile width');
 } finally {try{if(browser)await browser.close();}finally{server.kill();if(dir)await fs.rm(dir,{recursive:true,force:true});clearTimeout(hardLimit);}}
