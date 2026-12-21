@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https: 'unsafe-inline'; style-src https: 'unsafe-inline'; img-src https: data:; frame-src https:; connect-src https:; font-src https: data:; media-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://adm.shinobi.jp; style-src 'unsafe-inline'; img-src https: data:; connect-src https:; frame-src https:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>AdMax AUTO01 設置確認候補 | Runner's Rings</title>
 <style>
 body{font:16px/1.7 system-ui,sans-serif;margin:24px auto;max-width:760px;padding:0 16px;color:#222}
@@ -30,49 +30,14 @@ body{font:16px/1.7 system-ui,sans-serif;margin:24px auto;max-width:760px;padding
 <!-- admax -->
 </template>
 <script>
-(async function(){
+(function(){
   'use strict';
-  const START = 1796223600000;
-  const END = 1796914800000;
-  const HASH = 'a17349a497c2e4c47536b6b403d554dee05a7617206cabe7e40bec30ac110e70';
-  const inWindow = () => Date.now() >= START && Date.now() < END;
-  function cleanStorage() {
-    try {
-      return localStorage.length === 0 && sessionStorage.length === 0 &&
-        document.cookie.trim() === '';
-    } catch { return false; }
-  }
-  async function clean() {
-    try {
-      if (!cleanStorage() || typeof indexedDB.databases !== 'function') return false;
-      const databases = await indexedDB.databases();
-      return Array.isArray(databases) && databases.length === 0 && cleanStorage();
-    } catch { return false; }
-  }
-  try {
-    const fragment = location.hash;
-    history.replaceState(null, '', location.pathname + location.search);
-    if (location.hash || location.search || !fragment.startsWith('#k=') || !inWindow() || !(await clean()) || !inWindow()) return;
-    const key = decodeURIComponent(fragment.slice(3));
-    if (!key) return;
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
-    const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
-    if (hex !== HASH || !inWindow() || !(await clean()) || !inWindow()) return;
-    const template = document.getElementById('admax-auto01-issued-tag');
-    const slot = document.getElementById('admax-verification-slot');
-    const note = document.querySelector('.ad-note');
-    const div = template.content.querySelector('div.admax-switch');
-    const scripts = [...template.content.querySelectorAll('script')];
-    if (!slot || !note || !div || scripts.length !== 2) return;
-    slot.appendChild(div.cloneNode(true));
-    note.textContent = '本人限定の広告表示試験中。広告はクリックしないでください。';
-    for (const original of scripts) {
-      const script = document.createElement('script');
-      for (const attr of original.attributes) script.setAttribute(attr.name, attr.value);
-      script.textContent = original.textContent;
-      slot.appendChild(script);
-    }
-  } catch { /* Fail closed before activation on any gate error. */ }
+  // FAIL CLOSED. Never turn this on without a separate, risk-reviewed plan.
+  // A client flag cannot prevent another party from manually running tag code.
+  const ENABLE_DIRECT_TAG = false;
+  if (!ENABLE_DIRECT_TAG) return;
+  // The candidate intentionally has no activation path: a future PR must
+  // separately implement and independently audit an approved test strategy.
 })();
 </script>
 </body>
