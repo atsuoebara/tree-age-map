@@ -165,6 +165,38 @@ try{
   assert.equal(await page.locator('#saveReport').isDisabled(),true);
   assert.equal(await page.locator('#sendReport').isDisabled(),true);
   console.log('RR_FORM_DARK_FAIL_CLOSED '+engine);
+  // Force a real scroll after the first sample, not before the auto-scroll at startup.
+  await Promise.all([page.waitForNavigation({waitUntil:'load',timeout:15000}),page.locator('#reset').click()]);
+  await page.locator('#file').setInputFiles(pos);
+  await page.waitForFunction(()=>!document.querySelector('#analyze').disabled,null,{timeout:15000});
+  await page.evaluate(()=>{
+    const p=document.querySelector('#progress'),v=document.querySelector('#video');
+    globalThis.rrFormInterrupted=null;
+    const observer=new MutationObserver(()=>{
+      if(p.value<=0)return;
+      observer.disconnect();
+      document.querySelector('#analyze').scrollIntoView({block:'center',behavior:'instant'});
+      const r=v.getBoundingClientRect();
+      globalThis.rrFormInterrupted={progress:p.value,top:r.top,bottom:r.bottom,height:innerHeight};
+    });
+    observer.observe(p,{attributes:true,attributeFilter:['value']});
+  });
+  await page.locator('#analyze').click();
+  await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:30000});
+  assert.match(await page.locator('#status').innerText(),/分析中は動画全体を画面内に表示/);
+  const interruption=await page.evaluate(()=>globalThis.rrFormInterrupted);
+  assert.ok(interruption&&interruption.progress>0&&interruption.progress<1&&interruption.bottom<0,'real offscreen interruption during inference');
+  assert.equal(await page.locator('#result').isVisible(),false);
+  assert.equal(await page.locator('#frameReview').isVisible(),false);
+  assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);
+  assert.equal(await page.locator('#saveReport').isDisabled(),true);
+  assert.equal(await page.locator('#sendReport').isDisabled(),true);
+  assert.equal(await page.locator('#cancel').isDisabled(),true);
+  assert.equal(await page.locator('#analyze').isDisabled(),true);
+  await Promise.all([page.waitForNavigation({waitUntil:'load',timeout:15000}),page.locator('#reset').click()]);
+  assert.equal(await page.locator('#file').isEnabled(),true);
+  assert.equal(await page.locator('#result').isVisible(),false);
+  console.log('RR_FORM_OFFSCREEN_FAIL_CLOSED '+JSON.stringify({engine,...interruption}));
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
   assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');

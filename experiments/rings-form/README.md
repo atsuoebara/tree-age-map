@@ -76,3 +76,9 @@ SDKの再初期化不具合への暫定対応として、試作では1ドキュ�
 
 ## G2.9 decoder priming and dark-input guard
 Diagnostic run 50682668994/job 156391572633: positive fixture first three 32x32 canvas probes all 1024 pixels nonzero in Chromium (mean ~180); all zero in Linux WebKit for MediaPipe and MoveNet (including SDK 1.5.0 trial). Empty black fixture all zero in both. This confirms black pixels reaching inference in this Linux setup, not whether iPhone Safari has the same fault. Try one bounded muted play/frame callback/pause before seeking. Independently sample staged canvas at 16x16; if sampled RGB all <=4 for every frame, fail closed with ambiguous darkness/decoding message, no result or report. Dark sampled frames are missing, not inferred, and confidence/coverage gates unchanged. No person nonblack gray fixture still expects missing metrics; separate all-black negative tests no report. This is a conservative guard, not a camera quality classifier; a small bright region may be missed and dark footage may be rejected. No model, CSP, hosting or personal video changes. Real iPhone remains unverified.
+
+## G2.10–11 WebKitの動画表示位置（2026-12-21）
+- run 50683682256: モデルなしの赤色動画はMP4/WebMとも初期・シーク後・再生中に1024/1024画素が赤。run 50684636115: 同一人物映像で画面内1024/1024有色→画面外0/1024→画面内1024/1024を再現。Linux WebKitの表示位置に起因する読み取り不具合であり、iPhone実機の証明ではない。
+- 54ac8987 / run 50684979149 / job 156398883689: 現行MediaPipeのChromium/WebKitの合成動画、コマ送り、レポート保存、無人欠損、暗い動画の拒否、ローカルGETのみ、モバイル幅の試験に成功。MoveNet候補も今回の合成試験は成功したが採用未決定。SDK 1.5.0候補は両ブラウザで外部利用統計通信のCSP違反があり不合格、ジョブ全体はFAIL。旧版のライセンス上の未解決事項は変わらない。
+- 分析開始時に動画全体を画面へ移動、サンプルごとに全体表示を確認。画面外の場合は中止し、分析結果を消去。リサイズやスクロールで中止する場合があり、再選択が必要。iPhone実機・精度・配布条件は未確認。
+- 次の回帰試験: 初回のサンプル取得後に実際にスクロールし、分析が途中で中断され、結果・コマ表示・時間・共有・保存が残らず、再読み込みで再選択できることを検査する。
