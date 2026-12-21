@@ -19,12 +19,14 @@ async function equal(a,b) {
 }
 export async function ownerGate(request,env,now=Date.now()) {
   const url=new URL(request.url);
-  const expires=Date.parse(env.RR_FORM_EXPIRES||'');
+  const rawExpiry=env.RR_FORM_EXPIRES||'';
+  const expires=Date.parse(rawExpiry);
+  const canonicalExpiry=typeof rawExpiry==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(rawExpiry)&&Number.isFinite(expires)&&new Date(expires).toISOString()===rawExpiry;
   // Fixed UTC expiry, at most one week from a request. Absent/malformed settings close the gate.
-  if(env.RR_FORM_ENABLED!=='true'||!Number.isFinite(expires)||expires<=now||expires-now>7*86400000||
+  if(env.RR_FORM_ENABLED!=='true'||!canonicalExpiry||expires<=now||expires-now>7*86400000||
      !/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(env.RR_FORM_HOST||'')||
      url.protocol!=='https:'||url.host!==env.RR_FORM_HOST||
-     !/^[A-Za-z0-9_-]{43}$/.test(env.RR_FORM_SECRET||'')||!env.ASSETS?.fetch) return reject();
+     !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(env.RR_FORM_SECRET||'')||!env.ASSETS?.fetch) return reject();
   if(!['GET','HEAD'].includes(request.method)) return reject(405,{Allow:'GET, HEAD'});
   if(url.href.includes('?')||url.hash) return reject();
   const asset=url.pathname==='/'?'/index.html':url.pathname;
@@ -34,8 +36,8 @@ export async function ownerGate(request,env,now=Date.now()) {
     return reject(401,{'WWW-Authenticate':'Basic realm="Rings Form private trial", charset="UTF-8"'});
   try {
     // Do not pass credentials, cookies, referrer, query or client-supplied headers to storage.
-    const response=await env.ASSETS.fetch(new Request(url.origin+asset,{method:request.method}));
-    if(response.status!==200) return reject();
+    const response=await env.ASSETS.fetch(new Request(url.origin+asset,{method:request.method,redirect:'manual'}));
+    if(response.status!==200||response.redirected) return reject();
     const allowed=new Headers();
     for(const name of ['Content-Type','Content-Length']) {
       const value=response.headers.get(name); if(value) allowed.set(name,value);
