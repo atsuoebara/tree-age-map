@@ -31,6 +31,22 @@ try{
   const black=await encode('black.'+ext,['-f','lavfi','-i','color=black:s=320x240:d=3.5']);
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const requests=[];page.on('request',r=>requests.push([r.method(),r.url()]));
+  // Node-side ledger survives every document reload (including the final recovery check).
+  const cspEvents=[],cspErrors=[];
+  const cspPrefix='RR_FORM_CSP_EVENT ';
+  page.on('console',m=>{
+    const message=m.text();
+    if(message.startsWith(cspPrefix)){
+      try{cspEvents.push(JSON.parse(message.slice(cspPrefix.length)));}
+      catch{cspEvents.push({malformed:true});}
+    }
+    if(m.type()==='error'&&/content security policy/i.test(message))cspErrors.push(message);
+  });
+  await page.addInitScript(()=>{
+    document.addEventListener('securitypolicyviolation',e=>{
+      console.log('RR_FORM_CSP_EVENT '+JSON.stringify({directive:e.effectiveDirective,uri:e.blockedURI,trusted:e.isTrusted}));
+    });
+  });
   page.on('pageerror',e=>console.log('pageerror',e.message));
   page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.type(),m.text())});
   // Synthetic test fixtures only: inspect the exact video-to-canvas copy used by the app.
@@ -55,6 +71,16 @@ try{
     };
   });
   await page.goto(root);
+  // Negative control: a synthetic event only; no fetch or actual external network.
+  const marker={directive:'connect-src',uri:'https://rr-form-csp-test.invalid/',trusted:false};
+  const observed=page.waitForEvent('console',{predicate:m=>m.text()===cspPrefix+JSON.stringify(marker),timeout:5000});
+  await page.evaluate(m=>document.dispatchEvent(new SecurityPolicyViolationEvent('securitypolicyviolation',{effectiveDirective:m.directive,blockedURI:m.uri})),marker);
+  await observed;
+  await page.reload({waitUntil:'load'});
+  const retained=cspEvents.findIndex(e=>JSON.stringify(e)===JSON.stringify(marker));
+  assert.ok(retained>=0,'CSP recorder must retain the synthetic event across reload');
+  cspEvents.splice(retained,1); // discard only this known synthetic negative control
+  console.log('RR_FORM_CSP_RELOAD_CONTROL_PASS '+engine);
   console.log(engine, 'fixture format',ext, 'browser media support',await page.evaluate(()=>({mp4:document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'),webm:document.createElement('video').canPlayType('video/webm; codecs="vp8"'),secureContext:isSecureContext,share:typeof navigator.share,webgl2:!!document.createElement('canvas').getContext('webgl2'),webgl1:!!document.createElement('canvas').getContext('webgl')})));
   // Use the exact app UI and official test clip before importing any model.
   // Separate document preserves the original inference test and its failure conditions.
@@ -197,6 +223,9 @@ try{
   assert.equal(await page.locator('#file').isEnabled(),true);
   assert.equal(await page.locator('#result').isVisible(),false);
   console.log('RR_FORM_OFFSCREEN_FAIL_CLOSED '+JSON.stringify({engine,...interruption}));
+  console.log('RR_FORM_CSP_LEDGER '+JSON.stringify({engine,events:cspEvents,consoleErrors:cspErrors}));
+  assert.deepEqual(cspEvents,[],'CSP events across all documents: external attempts not permitted');
+  assert.deepEqual(cspErrors,[],'CSP console errors across all documents');
   assert.ok(requests.every(([m,u])=>m==='GET'&&(u.startsWith(root)||u.startsWith('blob:'))),'only local GETs');
   const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1);
   assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');
