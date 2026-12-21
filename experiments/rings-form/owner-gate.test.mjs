@@ -1,6 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ownerGate} from './owner-gate.mjs';
+import {createDummyBundle,dummyAssetPaths} from './dummy-delivery-fixture.mjs';
+import {readFileSync,readdirSync,rmSync} from 'node:fs';
+import {join,relative} from 'node:path';
+import {createHash} from 'node:crypto';
 const now=Date.parse('2026-12-20T00:00:00Z');
 const host='form-private.example.workers.dev';
 const origin='https://'+host;
@@ -57,4 +61,34 @@ test('expiry boundary and explicit disable close every recognized route',async()
     assert.equal((await ownerGate(f.req(p,{method}),{...f.env,RR_FORM_ENABLED:'false'},now)).status,404);
   }
   assert.equal(f.calls.length,0);
+});
+
+test('synthetic delivery bundle only contains inert unique assets and gate verifies exact bytes',async()=>{
+  const b=createDummyBundle();
+  try{
+    const actual=readdirSync(b.assets,{recursive:true,withFileTypes:true})
+      .filter(e=>e.isFile()).map(e=>'/'+relative(b.assets,join(e.parentPath,e.name)).replaceAll('\\','/')).sort();
+    assert.deepEqual(actual,[...dummyAssetPaths].sort());
+    assert.equal(new Set(b.manifest.map(m=>m.sha256)).size,dummyAssetPaths.length);
+    const manifest=new Map(b.manifest.map(m=>[m.path,m]));
+    const calls=[];
+    const f=fixture({ASSETS:{fetch:async request=>{
+      calls.push(request);const p=new URL(request.url).pathname;
+      if(!manifest.has(p))return new Response(null,{status:404});
+      const bytes=readFileSync(join(b.assets,p.slice(1)));
+      return new Response(request.method==='HEAD'?null:bytes,{headers:{'Content-Type':'text/plain','Content-Length':String(bytes.length)}});
+    }}});
+    for(const p of ['/',...dummyAssetPaths]){
+      const m=manifest.get(p==='/'?'/index.html':p);
+      for(const method of ['GET','HEAD']){
+        const r=await f.run(f.req(p,{method}));assert.equal(r.status,200);assert.equal(r.headers.get('content-length'),String(m.bytes));
+        const body=Buffer.from(await r.arrayBuffer());
+        if(method==='HEAD')assert.equal(body.length,0);
+        else{assert.match(body.toString(),/RINGS_FORM_DUMMY_ONLY/);assert.ok(body.length<250);assert.equal(createHash('sha256').update(body).digest('hex'),m.sha256);}
+        assert.equal((await f.run(f.req(p,{method,headers:{Authorization:''}}))).status,401);
+      }
+    }
+    assert.equal(calls.length,(dummyAssetPaths.length+1)*2);
+    for(const p of ['/DUMMY-MANIFEST.json','/owner-gate.mjs','/wrangler.jsonc'])assert.equal((await f.run(f.req(p))).status,404);
+  }finally{rmSync(b.dir,{recursive:true,force:true});}
 });
