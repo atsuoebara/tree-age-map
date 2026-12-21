@@ -34,3 +34,9 @@ owner-gate.mjs はダミー資産だけで試す候補。実設定ファイル�
 - c3802ea6 run 50774316043/job 156684472766: 32/32単体（ゲート27＋角度5）及び現行Chromium/WebKit、MoveNet候補の試験成功。1.5.0候補は両ブラウザのCSP通信試行で不合格、全体FAIL。実環境は未配備。
 - dummy-delivery-fixture.mjs は OS 一時ディレクトリに許可10資産と同名の無害な短い文字列のみ生成する。JS/CSSはコメント、モデル/WASMは実行できない単なるテキスト、HTMLは案内のみ。各パスのサイズ・SHA-256を assets 外の DUMMY-MANIFEST.json に記録。実ファイルの読み込み・クラウド接続・配信・設定ファイル・秘密情報なし。生成物は試験後に削除する。実物のモデルは絶対にコピーしない。
 - ローカル試験：合成バインディングを通して全許可パスの GET/HEAD の内容・指紋・長さ、認証なし拒否、manifestやゲート/設定への到達拒否を確認。28/28ゲート試験成功。Cloudflare側の実際の認証・配信・課金は別途承認と実環境検査が必要。
+
+## G3.3 実環境ダミー試験の承認と配備設定（2026-12-22）
+- むせからHEAD a4102e6cの条件付き合格、Atsuoからダミーのみの実環境試験承認を受領。実モデル配信・公開・マージ・課金・iPhone/精度試験は未承認。
+- dummy-deployment-preflight.mjs は新規ランダム名の停止状態の一時ディレクトリを生成する。10ダミー資産のみ、ゲート正本コピー、wrangler.jsonと照合用ハッシュ。assets.run_worker_first=true、html/not_found handling none、preview_urls=false、専用workers.devのみ（routes=[]）、observability/logs/traces/issues無効、初期RR_FORM_ENABLED=false。他のサービスbinding、アカウントID、秘密、期限、実モデルなし。実Cloudflare上での設定反映とWranglerスキーマ互換性は未確認。既存Worker名に上書きしない。生成器は配備・認証を全く行わない。
+- 配備時にはまずFree契約を再確認し、専用ホスト・管理画面で全パスworker-first/previewなし/ログ設定を確認。秘密は32ランダムバイト、Cloudflare Secret以外に永続化せず、期限は1〜2日。停止状態で外部から拒否とダミー10件の配備指紋を照合し、確認後のみ短時間有効化。GET/HEAD/POST/未知パス、別ホスト、期限/停止/撤去を検査し、利用量・請求確認まで実施。上限負荷試験は行わない。管理画面認証未成立の場合は配備しない。
+- ローカルゲート試験29/29合格。Cloudflare実環境試験は未実行。

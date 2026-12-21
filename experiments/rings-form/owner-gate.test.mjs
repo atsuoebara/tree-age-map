@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ownerGate} from './owner-gate.mjs';
 import {createDummyBundle,dummyAssetPaths} from './dummy-delivery-fixture.mjs';
+import {prepareDummyDeployment} from './dummy-deployment-preflight.mjs';
 import {readFileSync,readdirSync,rmSync} from 'node:fs';
 import {join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -90,5 +91,27 @@ test('synthetic delivery bundle only contains inert unique assets and gate verif
     }
     assert.equal(calls.length,(dummyAssetPaths.length+1)*2);
     for(const p of ['/DUMMY-MANIFEST.json','/owner-gate.mjs','/wrangler.jsonc'])assert.equal((await f.run(f.req(p))).status,404);
+  }finally{rmSync(b.dir,{recursive:true,force:true});}
+});
+
+test('dummy preflight config is disabled, has worker-first on every route, no secret or paid bindings',async()=>{
+  const b=prepareDummyDeployment();
+  try{
+    const cfg=JSON.parse(readFileSync(join(b.dir,'wrangler.json'),'utf8'));
+    assert.deepEqual(cfg,b.config);
+    assert.match(cfg.name,/^rr-form-dummy-[0-9a-f]{16}$/);
+    assert.equal(cfg.workers_dev,true);assert.equal(cfg.preview_urls,false);assert.deepEqual(cfg.routes,[]);
+    assert.deepEqual(cfg.vars,{RR_FORM_ENABLED:'false'});
+    assert.deepEqual(cfg.assets,{directory:'./assets',binding:'ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'});
+    assert.deepEqual(cfg.observability,{enabled:false,logs:{enabled:false,invocation_logs:false,persist:false},traces:{enabled:false,persist:false},issues:{enabled:false}});
+    assert.deepEqual(Object.keys(cfg).sort(),['name','main','compatibility_date','workers_dev','preview_urls','routes','assets','observability','vars'].sort());
+    const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
+    assert.equal(b.evidence.gateSha256,hash(join(b.dir,'owner-gate.mjs')));
+    assert.equal(b.evidence.configSha256,hash(join(b.dir,'wrangler.json')));
+    assert.deepEqual(readdirSync(b.dir).sort(),['DUMMY-MANIFEST.json','DUMMY-PREFLIGHT.json','assets','owner-gate.mjs','wrangler.json'].sort());
+    assert.equal(b.manifest.length,10);
+    // An authenticated request still cannot pass when initial config is disabled.
+    const f=fixture(cfg.vars);
+    assert.equal((await f.run()).status,404);assert.equal(f.calls.length,0);
   }finally{rmSync(b.dir,{recursive:true,force:true});}
 });
