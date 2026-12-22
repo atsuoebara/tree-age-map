@@ -1,5 +1,6 @@
 // Only public fixtures. First retrieval is an evidence-gathering candidate, not a release pin.
 import assert from 'node:assert/strict';
+import {installMoveNetNotices} from './movenet-notice.mjs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -100,6 +101,10 @@ with tarfile.open("model.tar.gz","r:*") as t:
  for(const p of graphFiles)assert.equal(digest(path.join(modelDir,p)),expectedGraph[p],p);
  console.log('MOVENET_GRAPH '+JSON.stringify(graphFiles.map(p=>({path:p,bytes:fs.statSync(path.join(modelDir,p)).size,sha256:digest(path.join(modelDir,p))}))));
  for(const p of ['app.mjs','metrics.mjs','index.html','style.css','server.mjs','browser.test.mjs','movenet-engine.mjs','movenet-adapter.mjs'])fs.copyFileSync(path.join(root,p),path.join(temp,p));
+ const htmlPath=path.join(temp,'index.html');
+ const notice=installMoveNetNotices(fs.readFileSync(htmlPath,'utf8'),fs.readFileSync(path.join(vendor,mapPath)));
+ fs.writeFileSync(htmlPath,notice.html);fs.writeFileSync(path.join(temp,'notice-expected.json'),JSON.stringify(notice.texts));
+ console.log('MOVENET_NOTICE_RENDER '+JSON.stringify({documents:notice.texts.length,headerGroups:notice.headerGroups,headerSources:notice.headerSources}));
  // Public upstream TF.js fixture, only used in this isolated candidate.
  const fixtureUrl='https://raw.githubusercontent.com/tensorflow/tfjs-models/c731b9ebbd6f4c9e8bf99b0df76bbdbf9c25b07f/pose-detection/test_data/pose.jpg';
  const fixturePath=path.join(temp,'tfjs-pose.jpg');
@@ -122,7 +127,20 @@ with tarfile.open("model.tar.gz","r:*") as t:
  const browserFile=path.join(temp,'browser.test.mjs'),browser=fs.readFileSync(browserFile,'utf8');
  const patched=browser.replace("assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');","const hasPositive=positive.some(v=>v!=='—');console.log('MOVENET_POSITIVE '+engine+' '+hasPositive);").replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]));});
   await page.route(/^https?:\\/\\//,route=>{const r=route.request();return r.method()==='GET'&&r.url().startsWith(root)?route.continue():route.abort();});
-  await page.goto(root);`).replace("console.log('PASS: '+engine+",`assert.deepEqual(await page.evaluate(()=>globalThis.rrFormCspViolations),[],'external attempts not permitted');\n  assert.ok(hasPositive,'expected at least one valid sample metric');
+  await page.goto(root);
+  const noticeRoot=page.locator('#thirdPartyLicenses');
+  await noticeRoot.locator(':scope > summary').click();
+  assert.match(await noticeRoot.innerText(),/Distribution blocked/);
+  assert.match(await noticeRoot.innerText(),/MoveNet/);
+  assert.equal(await noticeRoot.locator('pre').count(),5);
+  for(const detail of await noticeRoot.locator('details').all())await detail.locator('summary').click();
+  const expectedNotice=JSON.parse(await fs.readFile('notice-expected.json','utf8'));
+  assert.deepEqual(await noticeRoot.locator('pre').allTextContents(),expectedNotice);
+  assert.equal(await noticeRoot.locator('pre').first().isVisible(),true);
+  await noticeRoot.locator(':scope > summary').click();
+  await page.evaluate(()=>scrollTo(0,0));
+  console.log('MOVENET_NOTICE_UI_PASS '+engine);
+  `).replace("console.log('PASS: '+engine+",`assert.deepEqual(await page.evaluate(()=>globalThis.rrFormCspViolations),[],'external attempts not permitted');\n  assert.ok(hasPositive,'expected at least one valid sample metric');
   console.log('MOVENET_FUNCTIONAL_PASS '+engine);
   console.log('PASS: '+engine+`);
  assert.notEqual(patched,browser);fs.writeFileSync(browserFile,patched);

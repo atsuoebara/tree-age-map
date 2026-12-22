@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {readNoticeDocuments,createMoveNetNotices} from './movenet-notice.mjs';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rr-tf-notices-'));
@@ -63,11 +64,19 @@ try{
    if(!buckets.has(pair[0]))buckets.set(pair[0],[]);
    buckets.get(pair[0]).push({key:pair[1],raw:hash(map.sourcesContent[i]),lf:hash(map.sourcesContent[i].replace(/\r\n/g,'\n'))});
  }
- const summary=[];
+ const summary=[];const docs=readNoticeDocuments();const noticeChecks=[];
  for(const [name,version] of components){
    const requested=buckets.get(name)||[];
    try{
      const pkg=name===base?{p,file}:pack(name,version);
+     if(name==='long'||name==='seedrandom'){
+       const doc=docs.find(x=>x.file.startsWith(name+'-'));
+       const member=name==='long'?'LICENSE':'README.md';
+       const official=run('tar',['-xOzf',pkg.file,'package/'+member]);
+       const normalized=official.replace(/\r\n?/g,'\n');
+       const check={name,member,sha256:hash(official),sourceTextMatches:normalized===doc.raw};
+       noticeChecks.push(check);console.log('TF_NOTICE_DOCUMENT '+JSON.stringify(check));
+     }
      const data=inspectArchive(pkg.file,[...new Set(requested.map(x=>x.key))]);
      assert.equal(data.name,name);assert.equal(data.version,version);
      const exact=[],normalized=[],different=[],missing=[];
@@ -78,5 +87,8 @@ try{
      if(name==='long'||name==='seedrandom')for(const item of requested)console.log('TF_THIRD_PARTY_FILE '+JSON.stringify({name,version,path:item.key,mapSha256:item.raw,publishedSha256:data.found[item.key]?.raw||null,exact:exact.includes(item.key),normalized:normalized.includes(item.key)}));
    }catch(e){summary.push({name,version,status:'UNRESOLVED',sourceCount:requested.length,error:String(e.message).slice(0,300)});}
  }
+ const rendered=createMoveNetNotices(Buffer.from(raw));
+ console.log('TF_NOTICE_RENDER '+JSON.stringify({documents:rendered.texts.length,headerGroups:rendered.headerGroups,headerSources:rendered.headerSources,noticeChecks}));
+ assert.equal(noticeChecks.length,2);assert.ok(noticeChecks.every(x=>x.sourceTextMatches),'published notice differs from pinned source');
  console.log('TF_LICENSE_EVIDENCE '+JSON.stringify({status:'EVIDENCE_ONLY_NOT_APPROVED',unknown,summary}));
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
