@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {installMoveNetNotices} from './movenet-notice.mjs';
 import {auditMoveNetPreparation} from './movenet-delivery-preflight.mjs';
+import {materializeDisabledTrial} from './movenet-deployment-stage.mjs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -120,6 +121,8 @@ with tarfile.open("model.tar.gz","r:*") as t:
  const a=server.indexOf('const files=new Map('),b=server.indexOf('const types=',a);assert.ok(a>=0&&b>a);
  const files=[['/','index.html'],['/index.html','index.html'],...['style.css','app.mjs','metrics.mjs','movenet-engine.mjs','movenet-adapter.mjs'].map(p=>['/'+p,p]),['/vendor/tf.es2017.js','vendor/'+bundlePath],...['model.json',...new Set(shards)].map(p=>['/vendor/movenet/'+p,'vendor/movenet/'+p])];
  await auditMoveNetPreparation(temp,files);
+ const disabledRollout=materializeDisabledTrial(temp,files);
+ fs.rmSync(disabledRollout,{recursive:true,force:true});
  fs.writeFileSync(serverFile,server.slice(0,a)+'const files=new Map('+JSON.stringify(files)+');\n'+server.slice(b).replace("const types={","const types={'.json':'application/json','.bin':'application/octet-stream',"));
  const browserFile=path.join(temp,'browser.test.mjs'),browser=fs.readFileSync(browserFile,'utf8');
  const patched=browser.replace("assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');","const hasPositive=positive.some(v=>v!=='—');console.log('MOVENET_POSITIVE '+engine+' '+hasPositive);").replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]));});
