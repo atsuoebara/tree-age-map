@@ -1,6 +1,7 @@
 // Only public fixtures. First retrieval is an evidence-gathering candidate, not a release pin.
 import assert from 'node:assert/strict';
 import {installMoveNetNotices} from './movenet-notice.mjs';
+import {auditMoveNetPreparation} from './movenet-delivery-preflight.mjs';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -110,11 +111,6 @@ with tarfile.open("model.tar.gz","r:*") as t:
  const fixturePath=path.join(temp,'tfjs-pose.jpg');
  run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','30','--max-filesize','5000000',fixtureUrl,'-o',fixturePath]);
  console.log('MOVENET_FIXTURE '+JSON.stringify({url:fixtureUrl,sha256:digest(fixturePath)}));
- const engineFile=path.join(temp,'movenet-engine.mjs');
- const engineCode=fs.readFileSync(engineFile,'utf8');
- const diagnostic=engineCode.replace('let tracking=null,frameIndex=0;','let tracking=null,frameIndex=0;').replace('const points=moveNetLandmarks(await single.data(),box);',`const raw=await single.data(); const points=moveNetLandmarks(raw,box);
-        if(frameIndex<=2||frameIndex===12){console.warn('MOVENET_SCORE_DIAGNOSTIC '+JSON.stringify({frameIndex,focused:!!focused,dimensions:[sourceFrame.width,sourceFrame.height],score:Array.from(raw).filter((_,i)=>i%3===2).map(x=>Number(x.toFixed(3))),mapped:points.map((p,i)=>[i,Number(p.visibility.toFixed(3))]).filter(Boolean)}));}`);
- assert.notEqual(diagnostic,engineCode);fs.writeFileSync(engineFile,diagnostic);
  fs.mkdirSync(path.join(temp,'node_modules'));fs.symlinkSync(path.join(root,'node_modules','playwright'),path.join(temp,'node_modules','playwright'),'dir');
  const appFile=path.join(temp,'app.mjs'),app=fs.readFileSync(appFile,'utf8');
  const start=app.indexOf("   const {FilesetResolver,PoseLandmarker}"),end=app.indexOf("   if(control.signal.aborted",start);
@@ -123,6 +119,7 @@ with tarfile.open("model.tar.gz","r:*") as t:
  const serverFile=path.join(temp,'server.mjs'),server=fs.readFileSync(serverFile,'utf8');
  const a=server.indexOf('const files=new Map('),b=server.indexOf('const types=',a);assert.ok(a>=0&&b>a);
  const files=[['/','index.html'],['/index.html','index.html'],...['style.css','app.mjs','metrics.mjs','movenet-engine.mjs','movenet-adapter.mjs'].map(p=>['/'+p,p]),['/vendor/tf.es2017.js','vendor/'+bundlePath],...['model.json',...new Set(shards)].map(p=>['/vendor/movenet/'+p,'vendor/movenet/'+p])];
+ await auditMoveNetPreparation(temp,files);
  fs.writeFileSync(serverFile,server.slice(0,a)+'const files=new Map('+JSON.stringify(files)+');\n'+server.slice(b).replace("const types={","const types={'.json':'application/json','.bin':'application/octet-stream',"));
  const browserFile=path.join(temp,'browser.test.mjs'),browser=fs.readFileSync(browserFile,'utf8');
  const patched=browser.replace("assert.ok(positive.some(v=>v!=='—'),'expected at least one valid sample metric');","const hasPositive=positive.some(v=>v!=='—');console.log('MOVENET_POSITIVE '+engine+' '+hasPositive);").replace("viewport:{width:390,height:844}","viewport:{width:390,height:844},serviceWorkers:'block'").replace("await page.goto(root);",`await page.addInitScript(()=>{globalThis.rrFormCspViolations=[];document.addEventListener('securitypolicyviolation',e=>globalThis.rrFormCspViolations.push([e.effectiveDirective,e.blockedURI]));});
