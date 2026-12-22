@@ -33,6 +33,46 @@ try{
  assert.equal(meta.license,'Apache-2.0');
  assert.equal(digest(path.join(vendor,bundlePath)),'a1f9e32fd9b373cf394905050cf0c8c66238b34925846c065db00d2a34d1c040');
  console.log('MOVENET_SDK '+JSON.stringify({version:pkg.version,integrity:pkg.integrity,bundlePath,jsSha256:digest(path.join(vendor,bundlePath)),licenseSha256:digest(actualLicense),licenseOrigin:rootLicense?'npm-root-file':'upstream-source-tag-only',noticeCandidates}));
+ // Evidence only: use the source map from the SAME integrity-checked archive.
+ // The map's paths are leads, not a complete SBOM or a license clearance.
+ const mapPath=bundlePath+'.map',mapMeta=pkg.files.find(f=>f.path===mapPath);
+ if(!mapMeta||!Number.isSafeInteger(mapMeta.size)||mapMeta.size>48*1024*1024){
+   console.log('MOVENET_BUNDLE_MAP '+JSON.stringify({status:'UNRESOLVED',reason:'missing or oversized map',mapPath}));
+ }else{
+   try{
+     run('tar',['-xzf',packageArchive,'-C',vendor,'--strip-components=1','package/'+mapPath]);
+     const mapFile=path.join(vendor,mapPath),map=JSON.parse(fs.readFileSync(mapFile,'utf8'));
+     assert.equal(map.version,3);assert.ok(Array.isArray(map.sources)&&map.sources.every(x=>typeof x==='string'));
+     assert.ok(map.sources.length>0&&map.sources.length<=10000);
+     const js=fs.readFileSync(path.join(vendor,bundlePath),'utf8');
+     const mapRef=js.match(/[#@]\\s*sourceMappingURL=([^\\s*]+)/g)?.at(-1)?.split('=')[1]||null;
+     const buckets=new Map(),unknown=[],notices=new Map();
+     for(const [i,source] of map.sources.entries()){
+       const clean=source.replaceAll('\\\\','/'),parts=clean.split('/'),n=parts.lastIndexOf('node_modules');
+       let bucket;
+       if(n>=0&&parts[n+1]){
+         bucket=parts[n+1].startsWith('@')&&parts[n+2]?parts[n+1]+'/'+parts[n+2]:parts[n+1];
+       }else{
+         const tf=parts.find(x=>/^tfjs(?:-core|-data|-layers|-converter|-backend-cpu|-backend-webgl)?$/.test(x));
+         bucket=tf?'upstream-path:'+tf:'UNATTRIBUTED';
+       }
+       buckets.set(bucket,(buckets.get(bucket)||0)+1);
+       if(bucket==='UNATTRIBUTED')unknown.push(source);
+       // Header markers only; absence is not proof of no obligations. No raw source is logged.
+       const content=map.sourcesContent?.[i];
+       if(typeof content==='string'){
+         const header=content.slice(0,4096);
+         const markers=[...new Set(header.split(/\\r?\\n/).filter(l=>/copyright|@license|SPDX-License-Identifier|licensed under|permission is hereby granted/i.test(l)).map(l=>l.trim().slice(0,180)))];
+         if(markers.length){const key=JSON.stringify({bucket,markers});notices.set(key,(notices.get(key)||0)+1);}
+       }
+     }
+     console.log('MOVENET_BUNDLE_MAP '+JSON.stringify({status:'EVIDENCE_ONLY_NOT_APPROVED',mapPath,mapSha256:digest(mapFile),mapBytes:fs.statSync(mapFile).size,mapRef,mapFileField:map.file||null,sourceCount:map.sources.length,embeddedSourceCount:(map.sourcesContent||[]).filter(x=>typeof x==='string').length,buckets:[...buckets].sort(),unknownCount:unknown.length,unknownExamples:unknown.slice(0,30),declaredDependencies:meta.dependencies||{},headerMarkerGroups:notices.size}));
+     for(const [key,count] of [...notices].slice(0,150))console.log('MOVENET_SOURCE_NOTICE_HINT '+JSON.stringify({...JSON.parse(key),count}));
+     // Preserve an auditable source-path inventory in CI logs without publishing code or assets.
+     for(let j=0;j<map.sources.length;j+=50)console.log('MOVENET_SOURCE_PATHS '+JSON.stringify({start:j,sources:map.sources.slice(j,j+50)}));
+   }catch(e){console.log('MOVENET_BUNDLE_MAP '+JSON.stringify({status:'UNRESOLVED',reason:String(e.message).slice(0,250)}));}
+ }
+
  const url='https://www.kaggle.com/api/v1/models/google/movenet/tfJs/singlepose-lightning/4/download';
  run('curl',['--fail','--location','--proto','=https','--proto-redir','=https','--max-time','60','--max-filesize','35000000',url,'-o','model.tar.gz']);
  const archiveSha=digest(path.join(temp,'model.tar.gz'));
