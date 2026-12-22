@@ -22,7 +22,7 @@ try{
  const bundlePath=['dist/tf.es2017.min.js','dist/tf.es2017.js'].find(p=>names.includes(p));
  assert.ok(bundlePath,'official ES2017 bundle missing; do not downgrade CSP');
  const noticeCandidates=names.filter(n=>/licen[cs]e|notice|copyright|third[-_ ]?party|sbom/i.test(n));
- const rootLicense=names.find(n=>/^LICENSE(?:\\.txt|\\.md)?$/i.test(n));
+ const rootLicense=names.find(n=>/^LICENSE(?:\.txt|\.md)?$/i.test(n));
  console.log('MOVENET_PACKAGE_NOTICE '+JSON.stringify({rootLicense:rootLicense||null,noticeCandidates}));
  run('tar',['-xzf',packageArchive,'-C',vendor,'--strip-components=1','package/'+bundlePath,'package/package.json',...(rootLicense?['package/'+rootLicense]:[])]);
  // Only a local compatibility experiment. Source license is not a bundled-notice approval.
@@ -45,10 +45,10 @@ try{
      assert.equal(map.version,3);assert.ok(Array.isArray(map.sources)&&map.sources.every(x=>typeof x==='string'));
      assert.ok(map.sources.length>0&&map.sources.length<=10000);
      const js=fs.readFileSync(path.join(vendor,bundlePath),'utf8');
-     const mapRef=js.match(/[#@]\\s*sourceMappingURL=([^\\s*]+)/g)?.at(-1)?.split('=')[1]||null;
+     const mapRef=js.match(/[#@]\s*sourceMappingURL=([^\s*]+)/g)?.at(-1)?.split('=')[1]||null;
      const buckets=new Map(),unknown=[],notices=new Map();
      for(const [i,source] of map.sources.entries()){
-       const clean=source.replaceAll('\\\\','/'),parts=clean.split('/'),n=parts.lastIndexOf('node_modules');
+       const clean=source.replaceAll('\\','/'),parts=clean.split('/'),n=parts.lastIndexOf('node_modules');
        let bucket;
        if(n>=0&&parts[n+1]){
          bucket=parts[n+1].startsWith('@')&&parts[n+2]?parts[n+1]+'/'+parts[n+2]:parts[n+1];
@@ -62,7 +62,7 @@ try{
        const content=map.sourcesContent?.[i];
        if(typeof content==='string'){
          const header=content.slice(0,4096);
-         const markers=[...new Set(header.split(/\\r?\\n/).filter(l=>/copyright|@license|SPDX-License-Identifier|licensed under|permission is hereby granted/i.test(l)).map(l=>l.trim().slice(0,180)))];
+         const markers=[...new Set(header.split(/\r?\n/).filter(l=>/copyright|@license|SPDX-License-Identifier|licensed under|permission is hereby granted/i.test(l)).map(l=>l.trim().slice(0,180)))];
          if(markers.length){const key=JSON.stringify({bucket,markers});notices.set(key,(notices.get(key)||0)+1);}
        }
      }

@@ -84,3 +84,16 @@ jobs:
           RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: timeout --kill-after=10s 300s xvfb-run -a node movenet-check.mjs
+  license-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare fixed bundle source map with published component archives (no install)
+        working-directory: experiments/rings-form
+        run: node movenet-license-evidence.mjs
