@@ -158,7 +158,7 @@ try{
       assert.equal(await page.locator('#manualSummary').isVisible(),false);
       assert.equal(await page.locator('#rangeStart').isDisabled(),true);
       assert.equal(await page.locator('#analyze').isEnabled(),true);
-      await page.evaluate(()=>{globalThis.rrFormFrameProbe=[];});
+      await page.evaluate(()=>{globalThis.rrFormFrameProbe=[];const v=document.querySelector('#video');globalThis.rrFormReopen={count:0,same:true};const source=v.currentSrc;v.addEventListener('loadedmetadata',()=>{globalThis.rrFormReopen.count++;globalThis.rrFormReopen.same&&=v.currentSrc===source;});});
       console.log('RR_FORM_BLIND_REFERENCE_LOCK_PASS '+engine);
     }
     await page.locator('#analyze').click();
@@ -167,6 +167,7 @@ try{
     console.log('RR_FORM_DECODE_PROBE '+JSON.stringify({engine,fixture,samples:await page.evaluate(()=>globalThis.rrFormFrameProbe),outcome}));
     assert.ok(await page.locator('#result').isVisible(),outcome);
     if(fixture==='positive-still'){
+      assert.deepEqual(await page.evaluate(()=>globalThis.rrFormReopen),{count:1,same:true},'manual to AI reopens exactly the same local blob once');
       assert.equal(await page.locator('#manualSummary').isVisible(),true);
       const cmp=await page.locator('#manualSummary').innerText();
       assert.match(cmp,/固定10コマ/);assert.match(cmp,/\d+\/10/);
