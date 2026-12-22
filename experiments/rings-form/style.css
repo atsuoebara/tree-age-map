@@ -7,3 +7,5 @@
 .analysis-run{margin:10px 0}.analysis-run #cancel:disabled{display:none}.analysis-run #cancel{margin:0 0 6px;width:100%}.analysis-run #status{margin:6px 0;font-size:13px}
 
 #thirdPartyLicenses{margin-top:12px;overflow-wrap:anywhere}#thirdPartyLicenses summary{cursor:pointer;font-weight:700;padding:8px 0}.license-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.5;border:1px solid #e5dfdc;border-radius:8px;padding:10px;max-height:50vh;overflow:auto}
+
+#manualCanvas{display:block;width:100%;height:auto;max-width:100%;padding:0;border:0;background:#252329}#manualCanvas.marking{cursor:crosshair}#manualPanel .row>*{min-width:110px}#manualSummary p{overflow-wrap:anywhere}#manualSummary summary{cursor:pointer;font-weight:700}

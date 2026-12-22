@@ -136,11 +136,42 @@ try{
       await page.locator('#rangeEnd').fill(String(range[1]));
       assert.equal(await page.locator('#analyze').isEnabled(),true);
     }
+    if(fixture==='positive-still'){
+      await page.locator('#manualStart').click();
+      for(let n=0;n<10;n++){
+        await page.waitForFunction(n=>document.querySelector('#manualStatus').textContent.startsWith((n+1)+' / 10 コマ')&&!document.querySelector('#manualSkipFrame').disabled,n,{timeout:15000});
+        assert.equal(await page.locator('#analyze').isDisabled(),true);
+        assert.equal(await page.locator('#result').isVisible(),false);
+        if(n===1){await page.locator('#manualSkipFrame').click();continue;}
+        assert.equal(await page.locator('#manualCanvas').isVisible(),true,await page.locator('#manualStatus').innerText());
+        const c=page.locator('#manualCanvas'),box=await c.boundingBox();
+        for(const [i,[x,y]] of [[.6,.3],[.6,.4],[.7,.4],[.5,.5],[.5,.7],[.6,.7]].entries()){
+          if(n===2&&i===0){await page.locator('#manualMissing').click();continue;}
+          await c.click({position:{x:box.width*x,y:box.height*y}});
+          if(n===0&&i===0){await page.locator('#manualUndo').click();await c.click({position:{x:box.width*x,y:box.height*y}});}
+        }
+        assert.equal(await page.locator('#manualNext').isEnabled(),true);
+        await page.locator('#manualNext').click();
+      }
+      assert.match(await page.locator('#manualStatus').innerText(),/参照値10コマを固定/);
+      assert.equal(await page.locator('#manualCanvas').isVisible(),false);
+      assert.equal(await page.locator('#manualSummary').isVisible(),false);
+      assert.equal(await page.locator('#rangeStart').isDisabled(),true);
+      assert.equal(await page.locator('#analyze').isEnabled(),true);
+      await page.evaluate(()=>{globalThis.rrFormFrameProbe=[];});
+      console.log('RR_FORM_BLIND_REFERENCE_LOCK_PASS '+engine);
+    }
     await page.locator('#analyze').click();
     await page.waitForFunction(()=>/^(分析完了|分析できません)/.test(document.querySelector('#status').textContent),null,{timeout:90000});
     const outcome=await page.locator('#status').innerText();
     console.log('RR_FORM_DECODE_PROBE '+JSON.stringify({engine,fixture,samples:await page.evaluate(()=>globalThis.rrFormFrameProbe),outcome}));
     assert.ok(await page.locator('#result').isVisible(),outcome);
+    if(fixture==='positive-still'){
+      assert.equal(await page.locator('#manualSummary').isVisible(),true);
+      const cmp=await page.locator('#manualSummary').innerText();
+      assert.match(cmp,/固定10コマ/);assert.match(cmp,/\d+\/10/);
+      assert.equal(await page.locator('#manualDiscard').isDisabled(),true);
+    }else assert.equal(await page.locator('#manualSummary').isVisible(),false);
     const probes=await page.evaluate(()=>globalThis.rrFormFrameProbe);
     assert.ok(probes.length>0&&probes.every(p=>p.viewport&&p.viewport.top>=0&&p.viewport.bottom<=p.viewport.height+1),'analysis captures only visible video frames');
     await page.waitForFunction(()=>document.querySelector('#cancel').disabled && document.querySelector('#frameTime').textContent!=='—',null,{timeout:15000});
@@ -179,7 +210,7 @@ try{
   await Promise.all([page.waitForNavigation({waitUntil:'load',timeout:15000}),page.locator('#reset').click()]);
   assert.equal(await page.locator('#file').isEnabled(),true);
   assert.equal(await page.locator('#analyze').isDisabled(),true);
-  assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);
+  assert.equal(await page.locator('#result').isVisible(),false);assert.equal(await page.locator('#frameReview').isVisible(),false);assert.equal(await page.locator('#analysisTiming').getAttribute('data-timing'),null);assert.equal(await page.locator('#manualPanel').isVisible(),false);assert.equal(await page.locator('#manualSummary').isVisible(),false);
   const negative=await analyze(empty,null,'empty');assert.deepEqual(negative,['—','—','—']);assert.deepEqual(await page.locator('#frameData strong').allInnerTexts(),['—','—','—']);assert.match(await page.locator('#frameComment').innerText(),/測定できません/);
   await Promise.all([page.waitForNavigation({waitUntil:'load',timeout:15000}),page.locator('#reset').click()]);
   await page.locator('#file').setInputFiles(black);
