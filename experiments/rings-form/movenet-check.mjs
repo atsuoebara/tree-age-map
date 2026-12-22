@@ -135,7 +135,9 @@ with tarfile.open("model.tar.gz","r:*") as t:
   assert.equal(await noticeRoot.locator('pre').count(),5);
   for(const detail of await noticeRoot.locator('details').all())await detail.locator('summary').click();
   const expectedNotice=JSON.parse(await fs.readFile('notice-expected.json','utf8'));
-  assert.deepEqual(await noticeRoot.locator('pre').allTextContents(),expectedNotice);
+  const actualNotice=await noticeRoot.locator('pre').allTextContents();
+  assert.equal(actualNotice.length,expectedNotice.length);
+  for(const [i,want] of expectedNotice.entries())assert.ok(actualNotice[i]===want,'notice text mismatch at index '+i);
   assert.equal(await noticeRoot.locator('pre').first().isVisible(),true);
   await noticeRoot.locator(':scope > summary').click();
   await page.evaluate(()=>scrollTo(0,0));

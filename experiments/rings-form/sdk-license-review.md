@@ -68,3 +68,5 @@ G3.7 run 51016632732 で map SHA256 5a888b79f5d1652309b4c5ed860e07d8d85880102ab4
 
 ## G3.9 2026-12-22 — MoveNetの隔離表示候補
 前回 run 51019404658/job 157515305765: 1,235/1,235 バイト一致、9部品すべて照合済み、独立監査条件付き合格。今回、上流タグのTF.js root/LICENSE、layers/LICENSE（MITとApache両方）、long 4.0.0 LICENSE、seedrandom 3.0.5 READMEをGit blob固定で同梱し、seedrandomのMIT節を全文抽出する。long/seedrandom npm実物と改行正規化比較。Google公式MoveNet.SinglePose model cardのApache 2.0を記載（variant 4の配布物の義務は別途確認）。固定source mapの全ソースから該当する先頭コメントを全文重複排除して補足帰属表示とする（先頭以外やmap外の完全性は未証明）。隔離MoveNetコピーのみ従来のMediaPipe表示を置換し、全5全文を両ブラウザで実測表示比較。外部リンク・通信・モデル切替・実資産配備なし、画面で配布未承認を維持。
+
+初回G3.9 run 51021837673: ライセンス照合ジョブ成功、long/seedrandomのnpm文書は改行正規化後一致、100帰属グループ/1192ソース。MoveNetのブラウザ表示の厳密比較は両方で不合格。HTMLのpre直後に原文の先頭改行があると構文規則で一つ取り除かれるため、表示文字列に余分な先頭改行（HTML構文用、DOMには残らない）を追加し、原文の先頭空行を含め一致させる。比較自体は緩和せず、失敗ログは文書全体ではなく番号のみとする。再試験で成立を判断。

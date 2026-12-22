@@ -55,7 +55,7 @@ export function createMoveNetNotices(mapBytes){
  '<p><strong>MoveNet — 隔離試作 / Isolated candidate</strong></p>'+
  '<p>TensorFlow.js 4.22.0: root, core, CPU, WebGL, converter, data, layers. long 4.0.0; seedrandom 3.0.5. Layers: Apache 2.0 AND MIT. MoveNet.SinglePose.Lightning TF.js variant 4 (Google): Apache 2.0 according to the official SinglePose model card. Model card: storage.googleapis.com/movenet/MoveNet.SinglePose%20Model%20Card.pdf. Exact model artifacts remain pinned separately.</p>'+
  '<p><strong>配布未承認 / Distribution blocked:</strong> 表示は取得済み文書とソースマップからの補足帰属情報。完全性・適用範囲・配布条件の監査前であり、商用配布や本人限定配信は未承認。Not a complete redistribution clearance.</p>'+
- notices.map((n,i)=>'<details data-notice="'+i+'"><summary>'+esc(n.title)+'</summary><p>Source: '+esc(n.source)+'</p><pre class="license-text">'+esc(n.text)+'</pre></details>').join('')+'</details>';
+ notices.map((n,i)=>'<details data-notice="'+i+'"><summary>'+esc(n.title)+'</summary><p>Source: '+esc(n.source)+'</p><pre class="license-text">\n'+esc(n.text)+'</pre></details>').join('')+'</details>';
  return {html,texts:notices.map(n=>n.text),headerGroups:groups.size,headerSources:[...groups.values()].reduce((n,a)=>n+a.length,0)};
 }
 export function installMoveNetNotices(html,mapBytes){
