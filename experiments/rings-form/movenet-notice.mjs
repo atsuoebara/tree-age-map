@@ -30,7 +30,12 @@ export function readNoticeDocuments(){
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 // Preserve full matching leading comment blocks, not just selected lines.
 // This supplements the identified license texts; it is not a complete proof of all notices.
-export function createMoveNetNotices(mapBytes){
+export function createMoveNetNotices(mapBytes,bundleBytes){
+ assert.equal(sha(bundleBytes),'a1f9e32fd9b373cf394905050cf0c8c66238b34925846c065db00d2a34d1c040');
+ const banner=bundleBytes.toString('utf8').match(/^\/\*[\s\S]*?\*\//)?.[0];
+ assert.ok(banner,'bundle leading notice missing');
+ assert.equal(sha(banner),'0507d6a72cba57d09aa78dd55ed17670bc72d6b77c0d340da362ec19d4fed849');
+ assert.match(banner,/@license/);assert.match(banner,/Copyright 2024 Google LLC/);
  assert.equal(sha(mapBytes),'5a888b79f5d1652309b4c5ed860e07d8d85880102ab40e78f698b1b27c7b59f6');
  const map=JSON.parse(mapBytes.toString('utf8'));assert.equal(map.sources.length,1235);assert.equal(map.sourcesContent.length,1235);
  const docs=readNoticeDocuments(),groups=new Map();
@@ -50,16 +55,16 @@ export function createMoveNetNotices(mapBytes){
    groups.get(header).push(src);
  }
  assert.ok(groups.size>0);
- const notices=[...docs.map(({title,source,text})=>({title,source,text})),{title:'Source-map attribution headers / ソース帰属表示（補足資料）',source:'Pinned TensorFlow.js 4.22.0 source map; matching leading comments only.',text:[...groups].map(([header,paths])=>paths.join('\n')+'\n\n'+header).join('\n\n----------------------------------------\n\n')}];
+ const notices=[...docs.map(({title,source,text})=>({title,source,text})),{title:'TensorFlow.js 4.22.0 — original bundle notice',source:'Pinned dist/tf.es2017.min.js, leading comment, byte-verified.',text:normalized(banner)},{title:'Source-map attribution headers / ソース帰属表示（補足資料）',source:'Pinned TensorFlow.js 4.22.0 source map; matching leading comments only.',text:[...groups].map(([header,paths])=>paths.join('\n')+'\n\n'+header).join('\n\n----------------------------------------\n\n')}];
  const html='<details id="thirdPartyLicenses"><summary>使用ライブラリとライセンス / Third-party licenses</summary>'+
  '<p><strong>MoveNet — 隔離試作 / Isolated candidate</strong></p>'+
- '<p>TensorFlow.js 4.22.0: root, core, CPU, WebGL, converter, data, layers. long 4.0.0; seedrandom 3.0.5. Layers: Apache 2.0 AND MIT. MoveNet.SinglePose.Lightning TF.js variant 4 (Google): Apache 2.0 according to the official SinglePose model card. Model card: storage.googleapis.com/movenet/MoveNet.SinglePose%20Model%20Card.pdf. Exact model artifacts remain pinned separately.</p>'+
+ '<p>TensorFlow.js 4.22.0: root, core, CPU, WebGL, converter, data, layers. long 4.0.0; seedrandom 3.0.5. Layers: Apache 2.0 AND MIT. MoveNet.SinglePose.Lightning TF.js variant 4 (Google): Apache 2.0 according to Google’s model card and official Kaggle variant metadata (singlepose-lightning, tfJs, version 4). The root Apache 2.0 text above is also provided for the model. Model card: storage.googleapis.com/movenet/MoveNet.SinglePose%20Model%20Card.pdf. Exact model artifacts remain pinned separately.</p>'+
  '<p><strong>配布未承認 / Distribution blocked:</strong> 表示は取得済み文書とソースマップからの補足帰属情報。完全性・適用範囲・配布条件の監査前であり、商用配布や本人限定配信は未承認。Not a complete redistribution clearance.</p>'+
  notices.map((n,i)=>'<details data-notice="'+i+'"><summary>'+esc(n.title)+'</summary><p>Source: '+esc(n.source)+'</p><pre class="license-text">\n'+esc(n.text)+'</pre></details>').join('')+'</details>';
  return {html,texts:notices.map(n=>n.text),headerGroups:groups.size,headerSources:[...groups.values()].reduce((n,a)=>n+a.length,0)};
 }
-export function installMoveNetNotices(html,mapBytes){
- const notice=createMoveNetNotices(mapBytes),start=html.indexOf('<details id="thirdPartyLicenses">'),end=html.indexOf('</details></footer>',start);
+export function installMoveNetNotices(html,mapBytes,bundleBytes){
+ const notice=createMoveNetNotices(mapBytes,bundleBytes),start=html.indexOf('<details id="thirdPartyLicenses">'),end=html.indexOf('</details></footer>',start);
  assert.ok(start>=0&&end>start);
  return {...notice,html:html.slice(0,start)+notice.html+html.slice(end+'</details>'.length)};
 }

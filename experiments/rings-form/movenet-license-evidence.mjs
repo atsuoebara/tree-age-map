@@ -144,7 +144,8 @@ try{
    visit(data,[],0);
    console.log('TF_MODEL_METADATA '+JSON.stringify({url:metadataUrl,sha256:hash(response),fields:selected.slice(0,100),status:'MANUAL_VARIANT_AND_LICENSE_REVIEW_REQUIRED'}));
  }catch(e){console.log('TF_MODEL_METADATA '+JSON.stringify({url:metadataUrl,status:'UNRESOLVED',reason:String(e.message).slice(0,200)}));}
- const rendered=createMoveNetNotices(Buffer.from(raw));
+ const rendered=createMoveNetNotices(Buffer.from(raw),Buffer.from(js));
+ assert.equal(rendered.texts.length,6);assert.equal(rendered.headerGroups,100);assert.equal(rendered.headerSources,1192);
  console.log('TF_NOTICE_RENDER '+JSON.stringify({documents:rendered.texts.length,headerGroups:rendered.headerGroups,headerSources:rendered.headerSources,noticeChecks}));
  assert.equal(noticeChecks.length,2);assert.ok(noticeChecks.every(x=>x.sourceTextMatches),'published notice differs from pinned source');
  console.log('TF_LICENSE_EVIDENCE '+JSON.stringify({status:'EVIDENCE_ONLY_NOT_APPROVED',unknown,summary}));

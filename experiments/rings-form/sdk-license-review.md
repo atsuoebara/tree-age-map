@@ -70,3 +70,8 @@ G3.7 run 51016632732 で map SHA256 5a888b79f5d1652309b4c5ed860e07d8d85880102ab4
 前回 run 51019404658/job 157515305765: 1,235/1,235 バイト一致、9部品すべて照合済み、独立監査条件付き合格。今回、上流タグのTF.js root/LICENSE、layers/LICENSE（MITとApache両方）、long 4.0.0 LICENSE、seedrandom 3.0.5 READMEをGit blob固定で同梱し、seedrandomのMIT節を全文抽出する。long/seedrandom npm実物と改行正規化比較。Google公式MoveNet.SinglePose model cardのApache 2.0を記載（variant 4の配布物の義務は別途確認）。固定source mapの全ソースから該当する先頭コメントを全文重複排除して補足帰属表示とする（先頭以外やmap外の完全性は未証明）。隔離MoveNetコピーのみ従来のMediaPipe表示を置換し、全5全文を両ブラウザで実測表示比較。外部リンク・通信・モデル切替・実資産配備なし、画面で配布未承認を維持。
 
 初回G3.9 run 51021837673: ライセンス照合ジョブ成功、long/seedrandomのnpm文書は改行正規化後一致、100帰属グループ/1192ソース。MoveNetのブラウザ表示の厳密比較は両方で不合格。HTMLのpre直後に原文の先頭改行があると構文規則で一つ取り除かれるため、表示文字列に余分な先頭改行（HTML構文用、DOMには残らない）を追加し、原文の先頭空行を含め一致させる。比較自体は緩和せず、失敗ログは文書全体ではなく番号のみとする。再試験で成立を判断。
+
+## G3.12 2026-12-22 — 最終通知監査候補（配布禁止継続）
+- G3.11 HEAD aff1497ea080e841e3b7bbbc2b06f455c4c79bbf / run 51023992965: license-evidence job 157530828543 success（9アーカイブ指紋固定、1235/1235生バイト一致をassert）。Kaggle公式variantメタデータ singlepose-lightning/tfJs/versionNumber 4/licenseName Apache 2.0 を取得、むせが実物との対応も独立確認し条件付き合格。isolated job 157530827895 は現行とMoveNet双方のChromium/WebKit全項目成功、1.5.0のみ外部通信試行で失敗。MoveNetの両CSP記録は空。実機・走行精度・速度は未検証。
+- 追加探索で得た固定TF.jsバンドル先頭のGoogle LLC 2024 @license全文（SHA256 0507d6a72cba57d09aa78dd55ed17670bc72d6b77c0d340da362ec19d4fed849）を、バンドル全体の指紋を再検証してから通知の第5項目に原文表示。従来4文書と100群1192ソースの先頭帰属表示は維持し、合計6項目をDOMで全文比較する。モデルにもApache 2.0本文の適用を明記し、公式variantの出典を追記。元バンドルは無改変。正規表現探索は完全な字句解析・SBOMではなく、帰属完全性・商用配布の最終監査は別途必要。ライセンス合格は採用や配備の承認ではない。
+- 次工程は監査で通知の最終判定後、本人限定テスト用の資産リスト・配備設定・試験基準の再監査。Atsuo別承認までは実資産の配備、iPhone試験、公開、マージ、課金、モデル切替をしない。

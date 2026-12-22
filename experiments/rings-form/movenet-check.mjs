@@ -102,7 +102,7 @@ with tarfile.open("model.tar.gz","r:*") as t:
  console.log('MOVENET_GRAPH '+JSON.stringify(graphFiles.map(p=>({path:p,bytes:fs.statSync(path.join(modelDir,p)).size,sha256:digest(path.join(modelDir,p))}))));
  for(const p of ['app.mjs','metrics.mjs','index.html','style.css','server.mjs','browser.test.mjs','movenet-engine.mjs','movenet-adapter.mjs'])fs.copyFileSync(path.join(root,p),path.join(temp,p));
  const htmlPath=path.join(temp,'index.html');
- const notice=installMoveNetNotices(fs.readFileSync(htmlPath,'utf8'),fs.readFileSync(path.join(vendor,mapPath)));
+ const notice=installMoveNetNotices(fs.readFileSync(htmlPath,'utf8'),fs.readFileSync(path.join(vendor,mapPath)),fs.readFileSync(path.join(vendor,bundlePath)));
  fs.writeFileSync(htmlPath,notice.html);fs.writeFileSync(path.join(temp,'notice-expected.json'),JSON.stringify(notice.texts));
  console.log('MOVENET_NOTICE_RENDER '+JSON.stringify({documents:notice.texts.length,headerGroups:notice.headerGroups,headerSources:notice.headerSources}));
  // Public upstream TF.js fixture, only used in this isolated candidate.
@@ -132,7 +132,7 @@ with tarfile.open("model.tar.gz","r:*") as t:
   await noticeRoot.locator(':scope > summary').click();
   assert.match(await noticeRoot.innerText(),/Distribution blocked/);
   assert.match(await noticeRoot.innerText(),/MoveNet/);
-  assert.equal(await noticeRoot.locator('pre').count(),5);
+  assert.equal(await noticeRoot.locator('pre').count(),6);
   for(const detail of await noticeRoot.locator('details').all())await detail.locator('summary').click();
   const expectedNotice=JSON.parse(await fs.readFile('notice-expected.json','utf8'));
   const actualNotice=await noticeRoot.locator('pre').allTextContents();
