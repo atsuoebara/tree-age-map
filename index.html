@@ -19311,9 +19311,8 @@ function drawMunicipalities(
                 AREA_COLOR,
 
               fillOpacity:
-                getMunicipalityOpacity(
-                  km
-                )
+                km <= 0 ? 0 :
+                  Math.round((0.40 + (getMunicipalityOpacity(km) - 0.04) * 0.30 / 0.66) * 1000) / 1000
             };
 
           },
