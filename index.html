@@ -4704,7 +4704,7 @@ const REPO = 'tree-age-map';
 const BRANCH = 'main';
 
 const APP_VERSION = '1.0';
-const APP_BUILD = '2026.12.18.01'; // Increment for each future index.html release.
+const APP_BUILD = '2026.12.24.01'; // Increment for each future index.html release.
 document.getElementById('appVersion').textContent =
   `Version ${APP_VERSION} ｜ Build ${APP_BUILD}`;
 
@@ -19311,9 +19311,8 @@ function drawMunicipalities(
                 AREA_COLOR,
 
               fillOpacity:
-                getMunicipalityOpacity(
-                  km
-                )
+                km <= 0 ? 0 :
+                  Math.round((0.40 + (getMunicipalityOpacity(km) - 0.04) * 0.30 / 0.66) * 1000) / 1000
             };
 
           },
