@@ -1,0 +1,52 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const tiles = html.split('<div class="rrFeatureTiles"')[1].split('<details id="accountPanel"')[0];
+const images = ['people','journal','ranking','territory','today','umbrella-sky','atlas','gps-art','ring-tools'];
+const links = ['rings-people','journal','ranking','territory','today','rings-umbrella-sky','rings-atlas','gps-art','ring-tools'];
+test('all nine local images are ordered, sized, lazy, low priority, and paired with original destinations', () => {
+  const tags = [...tiles.matchAll(/<a href="\.\/([^"]+)"[^>]*>\s*<img class="rrFeatureImage" src="\.\/assets\/home-feature-cards\/([^"]+)\.webp"([^>]*)>/g)];
+  assert.deepEqual(tags.map(m=>m[2]), images);
+  assert.deepEqual(tags.map(m=>m[1]), links.map(x=>x+'.html'));
+  let bytes = 0;
+  for(const [,link,name,attrs] of tags){
+    for(const attr of ['width="480"','height="270"','loading="lazy"','decoding="async"','fetchpriority="low"','alt=""']) assert.ok(attrs.includes(attr), name + ' '+attr);
+    assert.ok(fs.existsSync(path.join(root,link)));
+    const b = fs.readFileSync(path.join(root,'assets/home-feature-cards',name+'.webp'));
+    assert.equal(b.toString('ascii',0,4),'RIFF');
+    assert.equal(b.toString('ascii',8,12),'WEBP');
+    assert.equal(b.toString('ascii',12,16),'VP8 ');
+    assert.equal(b.readUInt16LE(26)&0x3fff,480);
+    assert.equal(b.readUInt16LE(28)&0x3fff,270);
+    assert.ok(b.length < 50000);
+    bytes += b.length;
+  }
+  assert.ok(bytes <= 375000, 'total image budget: '+bytes);
+  assert.equal([...tiles.matchAll(/<img\b/g)].length,9);
+});
+test('support links, GPS notices and aspect ratio stay intact', () => {
+  for (const s of ['./faq.html#faq-ranking','./faq.html#faq-territory','生成にはログインが必要です。利用上限・生成失敗があります。','Sign-in required to generate. Usage limits and generation failures may occur.']) assert.ok(tiles.includes(s));
+  assert.equal((tiles.match(/href="\.\/contact\.html"/g)||[]).length,2);
+  assert.match(html, /#appRoot \.rrFeatureTiles \{[^}]*align-items:stretch/);
+  assert.match(html, /#appRoot \.rrFeatureTiles \.rrFeatureImage \{[^}]*aspect-ratio:16 \/ 9/);
+});
+test('Service Worker neither precaches nor intercepts any card image', async () => {
+  const handlers = {};
+  let precache;
+  const self = {location:{origin:'https://example.test'},addEventListener:(n,f)=>handlers[n]=f};
+  const caches = {open:async()=>({addAll:async paths=>{precache=paths;}})};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),{self,caches,URL});
+  let install;
+  handlers.install({waitUntil:p=>{install=p;}});
+  await install;
+  assert.equal(precache.length,5);
+  for(const name of images){
+    const pathname='/assets/home-feature-cards/'+name+'.webp';
+    assert.ok(!precache.includes(pathname));
+    handlers.fetch({request:{method:'GET',mode:'no-cors',url:self.location.origin+pathname},respondWith:()=>assert.fail('intercepted '+name)});
+  }
+});
