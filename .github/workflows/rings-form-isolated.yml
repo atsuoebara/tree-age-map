@@ -1,0 +1,99 @@
+name: Rings Form isolated video smoke
+on:
+  pull_request:
+    paths:
+      - 'experiments/rings-form/**'
+      - '.github/workflows/rings-form-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/rings-form
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Geometry and missing-data tests
+        run: |
+          npm ci --ignore-scripts
+          npm test
+      - name: Verify exact currently used SDK assets
+        run: sha256sum --check --strict sdk-0.10.21.sha256
+      - name: Inspect candidate SDK notice inventory (no install or execution)
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          if npm pack @mediapipe/tasks-vision@1.5.0 --ignore-scripts --json --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org > inventory.json; then
+            node --input-type=module -e '
+              import fs from "node:fs";
+              const [pkg]=JSON.parse(fs.readFileSync("inventory.json","utf8"));
+              if(pkg.name!=="@mediapipe/tasks-vision"||pkg.version!=="1.5.0") throw Error("unexpected package");
+              const files=pkg.files??[];
+              const notice=files.filter(f=>/licen[cs]e|notice|copyright|third[-_ ]?party|sbom|attribution|\.spdx|cyclonedx/i.test(f.path));
+              console.log(JSON.stringify({candidate:pkg.name,version:pkg.version,integrity:pkg.integrity,fileCount:files.length,noticeCandidates:notice,allFiles:files.map(f=>f.path)},null,2));
+              console.log("Presence of files is not a redistribution approval.");
+            '
+          else
+            echo "Candidate registry retrieval failed: notice status UNKNOWN; no upgrade or deployment."
+          fi
+      - name: Prepare public official test assets (not user data)
+        id: prepare
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          command -v ffmpeg || (apt-get update -qq && apt-get install -y -qq ffmpeg)
+          curl --fail --location --max-time 60 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o pose_landmarker_lite.task
+          echo '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a  pose_landmarker_lite.task' | sha256sum --check --strict
+          curl --fail --location --max-time 60 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o /tmp/rr-form-pose.jpg
+      - name: Chromium VP8 browser inference and local GET-only smoke
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+        run: timeout --kill-after=10s 130s node browser.test.mjs
+      - name: WebKit H264 MP4 browser inference and local GET-only smoke
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+          RR_FORM_ENGINE: webkit
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: timeout --kill-after=10s 130s xvfb-run -a node browser.test.mjs
+      - name: WebKit media-only codec diagnostic (no SDK)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: timeout --kill-after=5s 60s xvfb-run -a node media-codec-probe.mjs
+      - name: Candidate 1.5.0 notice evidence and isolated browser compatibility
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: timeout --kill-after=10s 300s xvfb-run -a node candidate-sdk-check.mjs
+      - name: MoveNet geometry mapping tests
+        if: ${{ !cancelled() }}
+        run: node --test movenet-adapter.test.mjs
+      - name: MoveNet isolated CPU candidate (no deployment)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          RR_FORM_SAMPLE: /tmp/rr-form-pose.jpg
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: timeout --kill-after=10s 300s xvfb-run -a node movenet-check.mjs
+  license-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare fixed bundle source map with published component archives (no install)
+        working-directory: experiments/rings-form
+        run: node movenet-license-evidence.mjs
