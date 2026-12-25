@@ -7,6 +7,8 @@ on:
       - scripts/check-build-version.py
       - scripts/check-pwa-build.py
       - sw.js
+      - assets/home-feature-cards/**
+      - tests/home-feature-card-images.test.cjs
       - team.html
       - about-runners-rings.html
       - sitemap.xml
@@ -52,3 +54,6 @@ jobs:
 
       - name: Check Amazon storefront placement and disclosures
         run: node --test tests/amazon-storefront-public-pages.test.cjs
+
+      - name: Check lightweight home feature card illustrations
+        run: node --test tests/home-feature-card-images.test.cjs
