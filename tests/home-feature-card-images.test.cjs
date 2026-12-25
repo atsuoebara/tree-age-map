@@ -50,3 +50,25 @@ test('Service Worker neither precaches nor intercepts any card image', async () 
     handlers.fetch({request:{method:'GET',mode:'no-cors',url:self.location.origin+pathname},respondWith:()=>assert.fail('intercepted '+name)});
   }
 });
+
+test('guest and signed-in cards share nine exact image tags and destinations, with registration first', () => {
+  const guest = html.split('<nav id="authFeatureTiles"')[1].split('</nav>')[0];
+  const tags = block => [...block.matchAll(/<img class="rrFeatureImage"[^>]+>/g)].map(m=>m[0]);
+  assert.deepEqual(tags(guest),tags(tiles));
+  const destinations = block => [...block.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(m=>m[1]);
+  assert.deepEqual(destinations(guest), destinations(tiles));
+  assert.equal(tags(html).length,18);
+  assert.equal(fs.readdirSync(path.join(root,'assets/home-feature-cards')).length,9);
+  for(const id of ['authHero','authQuickLogin','authCard','signupButton','loginButton','publicEmptyMapSection','authFeatureTiles','publicRunningGuide']){
+    assert.ok(html.includes('id="'+id+'"'));
+  }
+  const pos=id=>html.indexOf('id="'+id+'"');
+  assert.ok(pos('authHero')<pos('authQuickLogin')&&pos('authQuickLogin')<pos('publicEmptyMapSection')&&pos('publicEmptyMapSection')<pos('authFeatureTiles')&&pos('authFeatureTiles')<pos('publicRunningGuide'));
+  for(const s of ['無料・ログイン不要','free, no login required','生成にはログインが必要です。利用上限・生成失敗があります。','Sign-in required to generate. Usage limits and generation failures may occur.','./faq.html#faq-ranking','./faq.html#faq-territory']) assert.ok(guest.includes(s));
+  assert.equal((guest.match(/Sign-in required\.<\/span>/g)||[]).length,2);
+  assert.equal((guest.match(/href="\.\/contact\.html"/g)||[]).length,2);
+  assert.match(html,/#authArea \.authFeatureTiles,\s*#appRoot \.rrFeatureTiles \{[^}]*align-items:stretch/);
+  assert.match(html,/html\.rrAtlasEmbedded #authArea \.authFeatureTiles \{ display:none !important; \}/);
+  const oldNav=html.split('<nav class="authPublicLinks"')[1].split('</nav>')[0];
+  assert.deepEqual(destinations(oldNav),['./about-runners-rings.html','./how-to.html','./developer-message.html']);
+});

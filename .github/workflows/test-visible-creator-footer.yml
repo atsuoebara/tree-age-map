@@ -8,6 +8,7 @@ on:
       - 'sw.js'
       - 'scripts/test-visible-creator-footer.cjs'
       - 'scripts/test-visible-amazon-top.cjs'
+      - 'scripts/test-home-feature-cards-browser.cjs'
       - '.github/workflows/test-visible-creator-footer.yml'
 
 permissions:
@@ -30,3 +31,6 @@ jobs:
         run: npm install --no-save --package-lock=false playwright@1.56.1
       - name: Check actual top storefront visibility in isolated browser
         run: node scripts/test-visible-amazon-top.cjs
+
+      - name: Check both home card layouts in Chromium and WebKit
+        run: node scripts/test-home-feature-cards-browser.cjs
