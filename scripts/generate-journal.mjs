@@ -61,7 +61,9 @@ const AFFILIATE_ANCHORS = {
 function supportLinks(escaped) {
   const pattern = /https:\/\/(?:buymeacoffee\.com\/runnersrings|ofuse\.me\/runnersrings|buy\.stripe\.com\/[A-Za-z0-9]+)/g;
   return escaped.replace(pattern, (url) =>
-    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`)
+    .replace(/https:\/\/www\.instagram\.com\/[A-Za-z0-9_.]{1,30}\/(?![A-Za-z0-9_.])/g, (url) =>
+      `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
 }
 
 function articleBodyWithAffiliate(slug, language, body) {
