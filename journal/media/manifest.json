@@ -470,5 +470,9 @@
   "journal-20261226-124800-edbde525": {
     "status": "ready",
     "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/133/70a4d5d7-3246-4b5d-a03e-549ebb377c90.png"
+  },
+  "journal-20261226-170955-041ae2e6": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/135/9929cdb7-871c-4b32-b725-e0a159207eb6.png"
   }
 }
