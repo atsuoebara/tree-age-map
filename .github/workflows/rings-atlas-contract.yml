@@ -66,6 +66,8 @@ jobs:
         run: node tests/rings-atlas/home-memory-pair-near-summary.cjs
       - name: Verify side-by-side memories and nearby run management
         run: node tests/rings-atlas/home-run-controls-memory-pair.cjs
+      - name: Exercise anniversary day routes and account isolation
+        run: node tests/rings-atlas/home-anniversary-day.cjs
       - name: Check engagement layout JavaScript syntax
         run: node --check rr-engagement.js
       - name: Verify title-right account stack

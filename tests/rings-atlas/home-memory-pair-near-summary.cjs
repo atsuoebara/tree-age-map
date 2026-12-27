@@ -20,7 +20,7 @@ assert(engagement.includes('openAnniversaryReview()'),'anniversary movie action 
 assert(engagement.includes('rrMonthlyVideoEntry'),'monthly movie action retained');
 assert(html.includes('#appRoot:has(> #rrAtlasView:not([hidden])) > #rrProgressPair'),'same-document Atlas hides private pair');
 assert(html.includes('html.rrAtlasEmbedded #rrProgressPair'),'embedded Atlas hides private pair');
-assert(html.includes('rr-engagement.js?v=20261119-summary-pair-01'),'fresh Safari asset query');
+assert(html.includes('rr-engagement.js?v=20261227-anniversary-day-01'),'fresh Safari asset query');
 assert(html.includes('id="myTodayShareLink"'),'share action remains in import area');
 const a=html.match(/const APP_BUILD = '([^']+)'/),b=sw.match(/const RR_BUILD = '([^']+)'/);
 assert(a&&b);assert.equal(a[1],b[1]);
