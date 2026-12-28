@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>お礼の旅巡り | Runner's Rings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1725;color:#f2f7ff;font:16px/1.6 system-ui,-apple-system,sans-serif}header,main{max-width:680px;margin:auto;padding:18px}header{display:flex;align-items:center;justify-content:space-between;gap:10px}a{color:#90e7ea}button,select{font:inherit;min-height:44px;border-radius:10px;border:1px solid #527b87;background:#162e3e;color:#fff;padding:9px 12px}button{cursor:pointer}button:disabled{opacity:.55}h1{font-size:clamp(28px,7vw,42px);line-height:1.2;margin:0 0 12px}h2{font-size:19px;margin:0 0 10px}.panel{border:1px solid #294656;background:#122438;border-radius:18px;padding:18px;margin:16px 0}.muted{color:#afc3d1}.accent{color:#90e7ea}.distance{font-size:clamp(32px,10vw,44px);font-weight:800;line-height:1.2;overflow-wrap:anywhere}progress{width:100%;height:16px;accent-color:#55d6cc}select{display:block;width:100%;margin:8px 0}ol{padding:0;list-style:none;margin:0}li{display:flex;align-items:center;gap:8px;justify-content:space-between;border-top:1px solid #294656;padding:12px 0}li span:last-child{text-align:right;font-size:13px;color:#afc3d1;flex-shrink:0}.done{color:#90e7ea}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #f1e85f;outline-offset:3px}[hidden]{display:none!important}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="./thank-you-journey-page.mjs"></script></head>
+<body><header><a href="./index.html">Runner's Rings</a><button id="language" type="button" aria-label="Language">EN</button></header><main>
+<h1 id="heading">お礼の旅巡り</h1><p id="lead" class="muted">走った距離が、ありがとうに変わる。</p>
+<p id="status" role="status" aria-live="polite">読み込み中…</p>
+<section id="choose" class="panel" hidden><h2 id="chooseTitle">出発国・地域を選ぶ</h2><p id="chooseHelp" class="muted"></p><label id="startLabel" for="start">出発国・地域</label><select id="start"></select><button id="confirm" type="button">決定</button></section>
+<section id="journey" hidden>
+<div class="panel"><h2 id="distanceLabel">2027年1月1日からの累計距離</h2><div class="distance accent" id="distance"></div><p id="total" class="muted"></p><progress id="wholeProgress" max="1" value="0"></progress><p id="wholeLabel"></p><h2 id="current"></h2><p id="next"></p><p id="leg"></p><progress id="legProgress" max="1" value="0"></progress><p id="missing" class="muted"></p><button id="refresh" type="button">更新</button></div>
+<div id="thanks" class="panel" hidden><h2 id="thanksTitle"></h2><p id="thanksMessage"></p></div>
+<div class="panel"><h2 id="routeLabel">お礼を届ける順番</h2><ol id="stops"></ol></div>
+</section><p class="muted" id="privacy"></p><a id="back" href="./index.html">トップへ戻る</a>
+</main></body></html>
