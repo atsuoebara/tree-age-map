@@ -9,8 +9,13 @@ test('change and cancel start without resetting distance or crossing accounts (s
   focus(){}
  }
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id)};
+ const downloads=[],bitmap={clears:0},drawing=new Proxy({measureText:s=>({width:s.length*16})},{get:(o,k)=>o[k]??(()=>{})});
+ let canvasWidth=960;Object.defineProperty(get('cardCanvas'),'width',{get:()=>canvasWidth,set:v=>{canvasWidth=v;bitmap.clears++}});
+ get('cardCanvas').height=1060;get('cardCanvas').getContext=()=>drawing;get('cardCanvas').toDataURL=()=> 'data:image/png;base64,synthetic';
  const memory=new Map();let failWrite=false,user='mock-a',authCallback,reads=0,km=1200;
- globalThis.document={getElementById:get,documentElement:{},createElement:()=>new Element()};
+ globalThis.document={getElementById:get,documentElement:{},body:{append(){}},createElement:tag=>{
+  const el=new Element();if(tag==='a'){el.click=()=>downloads.push({href:el.href,name:el.download});el.remove=()=>{}}return el;
+ }};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value}};
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>memory.get(k)??null,setItem(k,v){if(failWrite)throw Error('blocked');memory.set(k,v)}}});
  globalThis.window={addEventListener(){},supabase:{createClient(){return{
@@ -34,6 +39,11 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.match(get('journeyMapLocation').textContent,/仮想現在地：北緯.*東経/);
   assert.match(get('journeyMapFallback').textContent,/地図を表示できません/);
   const jpMap=get('journeyMapLocation').textContent;
+  assert.equal(get('cardPanel').hidden,false);assert.equal(get('cardCount').textContent,'13枚獲得しました');
+  assert.equal(get('cardSelect').children.length,13);assert.equal(get('cardSelect').value,'distance-1200000');
+  get('cardSelect').value='arrival-KR';get('cardSelect').onchange();assert.match(get('cardSummary').textContent,/韓国/);
+  assert.equal(get('cardSave').disabled,false);
+  get('cardSave').onclick();assert.deepEqual(downloads,[{href:'data:image/png;base64,synthetic',name:'rings-journey-arrival-KR.png'}]);
   assert.equal(get('milestonePanel').hidden,false);
   assert.match(get('milestoneNext').textContent,/1,300.0 km/);
   assert.match(get('milestoneLast').textContent,/1,200.0 km/);
@@ -42,6 +52,7 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.match(get('milestoneCounts').textContent,/100kmごと：12回.*500kmごと：2回.*1,000kmごと：1回/);
   get('language').onclick();assert.match(get('milestoneNext').textContent,/Next checkpoint: 1,300.0 km/);
   assert.match(get('journeyMapLocation').textContent,/Virtual location:/);
+  assert.match(get('cardSummary').textContent,/South Korea/);assert.equal(get('cardSelect').value,'arrival-KR');
   assert.match(get('milestoneCounts').textContent,/Every 1,000 km: 1/);assert.match(get('geoNext').textContent,/Yellow Sea/);get('language').onclick();
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');
   const firstReads=reads;
@@ -54,17 +65,24 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'DE');
   assert.equal(get('choose').hidden,true);assert.match(get('distance').textContent,/1,200.0 km/);
   assert.notEqual(get('journeyMapLocation').textContent,jpMap);
+  assert.equal(get('cardSelect').value,'distance-1200000');
+  assert.ok(!get('cardSelect').children.some(c=>c.value==='arrival-KR'));
   assert.match(get('thanksTitle').textContent,/フランス/);assert.equal(reads,firstReads);
   assert.match(get('milestoneNext').textContent,/1,300.0 km/);
   assert.match(get('geoLast').textContent,/イギリス海峡/);assert.match(get('geoNext').textContent,/ロンドン/);
   km=499.999;get('refresh').onclick();await wait(()=>!get('journey').hidden);
+  assert.equal(get('cardSelect').children.length,4);
+  assert.equal(get('cardSelect').value,'distance-400000');
   assert.match(get('milestoneNext').textContent,/500.0 km/);
   assert.match(get('milestoneRemaining').textContent,/0.1 km/);
   assert.match(get('milestoneCounts').textContent,/500kmごと：0回/);
   assert.match(get('geoNext').textContent,/ボン/);assert.match(get('geoRemaining').textContent,/0.1 km/);
+  const previousClears=bitmap.clears;
   get('changeStart').onclick();user='mock-b';authCallback('SIGNED_IN',{user:{id:'mock-b'}});
   await wait(()=>!get('choose').hidden&&get('start').children.length===13);
   assert.equal(get('journey').hidden,true);assert.equal(get('distance').textContent,'');
+  assert.ok(bitmap.clears>previousClears);get('cardSave').onclick();assert.equal(downloads.length,1);
+  assert.equal(get('cardPanel').hidden,true);assert.equal(get('cardSelect').children.length,0);assert.equal(get('cardSummary').textContent,'');assert.equal(get('cardSave').disabled,true);
   assert.equal(get('journeyMapPanel').hidden,true);assert.equal(get('journeyMapLocation').textContent,'');
   assert.equal(get('geoPanel').hidden,true);assert.equal(get('geoList').children.length,0);assert.equal(get('geoNext').textContent,'');assert.equal(get('geoDetail').textContent,'');
   assert.equal(get('milestonePanel').hidden,true);assert.equal(get('milestoneCounts').textContent,'');assert.equal(get('milestoneNext').textContent,'');assert.equal(get('milestoneProgress').value,0);
