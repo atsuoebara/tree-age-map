@@ -23,6 +23,9 @@ test('change and cancel start without resetting distance or crossing accounts (s
  try{
   await import('../thank-you-journey-page.mjs');
   await wait(()=>!get('choose').hidden&&get('start').children.length===13);
+  assert.equal(get('heading').textContent,'Rings Journey');assert.equal(get('journeySubtitle').textContent,'お礼の旅巡り');
+  get('language').onclick();assert.equal(get('heading').textContent,'Rings Journey');assert.equal(get('journeySubtitle').textContent,'Thank You Journey');
+  get('language').onclick();assert.equal(get('journeySubtitle').textContent,'お礼の旅巡り');
   get('start').value='JP';get('start').onchange();get('confirm').onclick();
   await wait(()=>!get('journey').hidden);
   assert.match(get('distance').textContent,/1,200.0 km/);
