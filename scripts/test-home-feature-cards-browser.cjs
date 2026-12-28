@@ -9,9 +9,9 @@ const raw = fs.readFileSync('index.html','utf8');
 // auth credentials, app data, map/API calls, third-party traffic or SW.
 const quickLogin = raw.match(/<script>\s*\(function initAuthQuickLogin\(\)\{[\s\S]*?<\/script>/)[0];
 const html = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, tag => tag === quickLogin ? tag : '');
-const names = ['people','journal','ranking','territory','today','umbrella-sky','atlas','gps-art','ring-tools'];
+const names = ['people','journal','ranking','territory','today','umbrella-sky','atlas','gps-art','ring-tools','rings-shop'];
 const files = new Map(names.map(name => ['/assets/home-feature-cards/'+name+'.webp',fs.readFileSync('assets/home-feature-cards/'+name+'.webp')]));
-const routes = ['./rings-people.html','./journal.html','./ranking.html','./territory.html','./today.html','./rings-umbrella-sky.html','./rings-atlas.html','./gps-art.html','./ring-tools.html'];
+const routes = ['./rings-people.html','./journal.html','./ranking.html','./territory.html','./today.html','./rings-umbrella-sky.html','./rings-atlas.html','./gps-art.html','./ring-tools.html','./rings-shop.html'];
 async function geometry(grid,width){
   const result = await grid.evaluate(g=>{
     const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
@@ -25,11 +25,11 @@ async function geometry(grid,width){
       })};
   });
   assert.equal(result.columns,width<=350?1:2);
-  assert.equal(result.cards.length,9);
+  assert.equal(result.cards.length,10);
   assert.ok(!result.overflow&&!result.textClipped,'card text clipped at '+width);
   for(const r of result.cards)assert.ok(r.x>=-1&&r.x+r.w<=width+1,'card outside viewport: '+JSON.stringify(r));
   for(const r of result.images)assert.ok(r.w>0&&r.h>0&&Math.abs(r.w/r.h-16/9)<.025,'image area not reserved: '+JSON.stringify(r));
-  if(result.columns===2)for(let i=0;i<8;i+=2){
+  if(result.columns===2)for(let i=0;i<10;i+=2){
     assert.ok(Math.abs(result.cards[i].y-result.cards[i+1].y)<1);
     assert.ok(Math.abs(result.cards[i].h-result.cards[i+1].h)<1,'unequal row heights');
   }
