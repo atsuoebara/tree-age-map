@@ -31,6 +31,8 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.equal(get('heading').textContent,'Rings Journey');assert.equal(get('journeySubtitle').textContent,'お礼の旅巡り');
   get('language').onclick();assert.equal(get('heading').textContent,'Rings Journey');assert.equal(get('journeySubtitle').textContent,'Thank You Journey');
   get('language').onclick();assert.equal(get('journeySubtitle').textContent,'お礼の旅巡り');
+  assert.equal(window.rrApplyEnglishWithoutReload(),true);assert.equal(get('journeySubtitle').textContent,'Thank You Journey');
+  assert.equal(window.rrRestoreJapaneseWithoutReload(),true);assert.equal(get('journeySubtitle').textContent,'お礼の旅巡り');
   get('start').value='JP';get('start').onchange();get('confirm').onclick();
   await wait(()=>!get('journey').hidden);
   assert.match(get('distance').textContent,/1,200.0 km/);
@@ -50,10 +52,14 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.equal(get('geoPanel').hidden,false);assert.match(get('geoNext').textContent,/黄海/);
   assert.match(get('geoRemaining').textContent,/199.4 km/);assert.equal(get('geoList').children.length,10);
   assert.match(get('milestoneCounts').textContent,/100kmごと：12回.*500kmごと：2回.*1,000kmごと：1回/);
-  get('language').onclick();assert.match(get('milestoneNext').textContent,/Next checkpoint: 1,300.0 km/);
+  const languageReads=reads;memory.set('runners-rings-language','en');
+  assert.equal(window.rrApplyEnglishWithoutReload(),true);
+  assert.match(get('milestoneNext').textContent,/Next checkpoint: 1,300.0 km/);
   assert.match(get('journeyMapLocation').textContent,/Virtual location:/);
   assert.match(get('cardSummary').textContent,/South Korea/);assert.equal(get('cardSelect').value,'arrival-KR');
-  assert.match(get('milestoneCounts').textContent,/Every 1,000 km: 1/);assert.match(get('geoNext').textContent,/Yellow Sea/);get('language').onclick();
+  assert.match(get('milestoneCounts').textContent,/Every 1,000 km: 1/);assert.match(get('geoNext').textContent,/Yellow Sea/);memory.set('runners-rings-language','ja');
+  assert.equal(window.rrRestoreJapaneseWithoutReload(),true);assert.equal(reads,languageReads);
+  assert.equal(get('cardSelect').value,'arrival-KR');assert.match(get('cardSummary').textContent,/韓国/);
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');
   const firstReads=reads;
   get('changeStart').onclick();assert.equal(get('start').value,'JP');
