@@ -77,6 +77,7 @@ test('shop destination links are fixed, external and tracking-free; no auth or t
  const page = fs.readFileSync(path.join(root,'rings-shop.html'),'utf8');
  for (const href of ['https://runnersrings.base.shop/','https://store.line.me/stickershop/author/6122681/ja']) assert.ok(page.includes('href="'+href+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"'));
  assert.ok(!/utm_|fbclid|<script[^>]+src=|supabase|fetch\(/i.test(page));
+ for(const name of ['shirt-front.webp','shirt-back.webp']){assert.ok(page.includes('./assets/rings-shop/'+name));assert.ok(fs.existsSync(path.join(root,'assets/rings-shop',name)));}
  assert.match(page,/runners-rings-language/);
  for(const lang of ['ja','en'])assert.ok(page.includes('data-lang="'+lang+'"'));
 });

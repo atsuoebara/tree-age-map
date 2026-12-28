@@ -26,6 +26,7 @@ p{margin:4px 0}.muted{color:var(--muted);font-size:14px}
 .product{display:flex;flex-direction:column;gap:12px;padding:20px;background:var(--panel);border:1px solid #58728b;border-radius:16px}
 .product.stickers{border-color:#65f5bb}.product.goods{border-color:var(--accent)}
 .symbol{font-size:30px;line-height:1.2}
+.shirt-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shirt-views figure{margin:0;text-align:center;min-width:0}.shirt-views img{width:100%;height:auto;display:block;border-radius:8px;background:white}.shirt-views figcaption{font-size:13px;color:var(--muted);margin-top:3px}
 .cta{margin-top:auto;display:block;background:var(--accent);color:#16202d;text-decoration:none;border-radius:10px;text-align:center;padding:12px;font-weight:800;min-height:44px}
 .stickers .cta{background:#65f5bb}
 footer{color:var(--muted);font-size:13px;text-align:center}
@@ -43,7 +44,12 @@ html:not([lang="en"]) [data-lang="en"],html[lang="en"] [data-lang="ja"]{display:
 <div class="grid">
 <section class="product goods">
 <span class="symbol" aria-hidden="true">👕</span><h2 data-lang="ja">公式グッズ</h2><h2 data-lang="en">Official goods</h2>
-<p data-lang="ja">公式ドライTシャツなどのグッズはこちら。</p><p data-lang="en">Explore our official dry T-shirt and merchandise.</p>
+<p data-lang="ja">公式ドライTシャツ（ブラック）</p><p data-lang="en">Official dry T-shirt (black)</p>
+<div class="shirt-views">
+<figure><img src="./assets/rings-shop/shirt-front.webp" width="640" height="568" alt="" loading="lazy" decoding="async"><figcaption><span data-lang="ja">前面</span><span data-lang="en">Front</span></figcaption></figure>
+<figure><img src="./assets/rings-shop/shirt-back.webp" width="640" height="568" alt="" loading="lazy" decoding="async"><figcaption><span data-lang="ja">背面</span><span data-lang="en">Back</span></figcaption></figure>
+</div>
+<p class="muted" data-lang="ja">製造元のデザイン確認画像です。実際の製品とは多少異なる場合があります。</p><p class="muted" data-lang="en">Manufacturer design previews; the actual item may differ slightly.</p>
 <p class="muted" data-lang="ja">商品・価格・配送方法はBASEのショップでご確認ください。</p><p class="muted" data-lang="en">See the BASE shop for products, prices and delivery details.</p>
 <a class="cta" href="https://runnersrings.base.shop/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span data-lang="ja">BASEで見る ↗</span><span data-lang="en">Shop on BASE ↗</span></a>
 </section>
