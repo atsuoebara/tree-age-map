@@ -14,9 +14,9 @@
 <style>
 :root{color-scheme:dark;--bg:#101a29;--panel:#172c41;--text:#f5f8ff;--muted:#bdcddd;--accent:#ffcb61}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-header,main,footer{max-width:850px;margin:auto;padding:16px}
-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-a{color:inherit}header a{font-weight:750;text-decoration:none}
+header.rrShopFallback,main,footer.rrShopFallback{max-width:850px;margin:auto;padding:16px}
+header.rrShopFallback{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+a{color:inherit}header.rrShopFallback a{font-weight:750;text-decoration:none}
 button{font:inherit;color:inherit;background:#172c41;border:1px solid #58728b;border-radius:9px;min-height:44px;padding:8px 12px;cursor:pointer}button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .hero{display:grid;gap:16px;margin:0 0 22px}.hero img{width:100%;height:auto;display:block;border-radius:15px;border:1px solid #58728b;aspect-ratio:16/9;object-fit:cover}
@@ -29,13 +29,14 @@ p{margin:4px 0}.muted{color:var(--muted);font-size:14px}
 .shirt-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shirt-views figure{margin:0;text-align:center;min-width:0}.shirt-views img{width:100%;height:auto;display:block;border-radius:8px;background:white}.shirt-views figcaption{font-size:13px;color:var(--muted);margin-top:3px}
 .cta{margin-top:auto;display:block;background:var(--accent);color:#16202d;text-decoration:none;border-radius:10px;text-align:center;padding:12px;font-weight:800;min-height:44px}
 .stickers .cta{background:#65f5bb}
-footer{color:var(--muted);font-size:13px;text-align:center}
+footer.rrShopFallback{color:var(--muted);font-size:13px;text-align:center}
 html:not([lang="en"]) [data-lang="en"],html[lang="en"] [data-lang="ja"]{display:none!important}
 @media(max-width:580px){.grid{grid-template-columns:1fr}}
+#rrGlobalNavigation~header.rrShopFallback{display:none!important}
 </style>
 </head>
 <body>
-<header><a href="./index.html">◉ Runner's Rings</a><div><button type="button" id="ja" aria-pressed="true">日本語</button> <button type="button" id="en" aria-pressed="false">EN</button></div></header>
+<header class="rrShopFallback"><a href="./index.html">◉ Runner's Rings</a><div><button type="button" id="ja" aria-pressed="true">日本語</button> <button type="button" id="en" aria-pressed="false">EN</button></div></header>
 <main>
 <section class="hero">
 <div><h1>Rings Shop</h1><p data-lang="ja">Runner's Ringsの公式グッズ・LINEスタンプ</p><p data-lang="en">Official Runner's Rings goods and LINE stickers</p></div>
@@ -63,15 +64,18 @@ html:not([lang="en"]) [data-lang="en"],html[lang="en"] [data-lang="ja"]{display:
 <p class="muted" style="margin-top:18px" data-lang="ja">購入手続きはそれぞれの外部販売サイトで行います。イラストはイメージです。</p>
 <p class="muted" style="margin-top:18px" data-lang="en">Purchases are handled on the respective external stores. Illustration is for display only.</p>
 </main>
-<footer><a href="./index.html"><span data-lang="ja">ホームへ戻る</span><span data-lang="en">Back to home</span></a><p>© Runner's Rings</p></footer>
+<footer class="rrShopFallback"><a href="./index.html"><span data-lang="ja">ホームへ戻る</span><span data-lang="en">Back to home</span></a><p>© Runner's Rings</p></footer>
 <script>
 (function(){
   var lang='ja';
   try{if(localStorage.getItem('runners-rings-language')==='en')lang='en'}catch(e){}
   function setLang(next){lang=next;document.documentElement.lang=lang;for(var l of ['ja','en'])document.getElementById(l).setAttribute('aria-pressed',String(l===lang));}
   for(var l of ['ja','en'])document.getElementById(l).addEventListener('click',function(){setLang(this.id);try{localStorage.setItem('runners-rings-language',lang)}catch(e){}});
+  window.rrApplyEnglishWithoutReload=function(){setLang("en");return true;};
+  window.rrRestoreJapaneseWithoutReload=function(){setLang("ja");return true;};
   setLang(lang);
 })();
 </script>
+<script defer src="/rr-site-nav.js?v=2026102807"></script>
 </body>
 </html>

@@ -76,8 +76,32 @@ test('guest and signed-in cards share ten exact image tags and destinations, wit
 test('shop destination links are fixed, external and tracking-free; no auth or third-party scripts', () => {
  const page = fs.readFileSync(path.join(root,'rings-shop.html'),'utf8');
  for (const href of ['https://runnersrings.base.shop/','https://store.line.me/stickershop/author/6122681/ja']) assert.ok(page.includes('href="'+href+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"'));
- assert.ok(!/utm_|fbclid|<script[^>]+src=|supabase|fetch\(/i.test(page));
+ assert.ok(!/utm_|fbclid|supabase|fetch\(/i.test(page));
+ assert.deepEqual([...page.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]),["/rr-site-nav.js?v=2026102807"]);
  for(const name of ['shirt-front.webp','shirt-back.webp']){assert.ok(page.includes('./assets/rings-shop/'+name));assert.ok(fs.existsSync(path.join(root,'assets/rings-shop',name)));}
  assert.match(page,/runners-rings-language/);
+ assert.match(page,/#rrGlobalNavigation~header\.rrShopFallback\{display:none!important\}/);
+ assert.match(page,/window\.rrApplyEnglishWithoutReload/);
+ assert.match(page,/window\.rrRestoreJapaneseWithoutReload/);
  for(const lang of ['ja','en'])assert.ok(page.includes('data-lang="'+lang+'"'));
+});
+
+test('shop language hooks switch existing page without reload and fallback remains usable', () => {
+ const page=fs.readFileSync(path.join(root,'rings-shop.html'),'utf8');
+ const script=page.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+ const buttons=Object.fromEntries(['ja','en'].map(id=>[id,{id,attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,fn){this.click=fn}}]));
+ const values=new Map([['runners-rings-language','en']]);
+ const document={documentElement:{lang:'ja'},getElementById:id=>buttons[id]};
+ const window={};
+ const localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ vm.runInNewContext(script,{document,window,localStorage});
+ assert.equal(document.documentElement.lang,'en');
+ assert.equal(window.rrRestoreJapaneseWithoutReload(),true);
+ assert.equal(document.documentElement.lang,'ja');
+ assert.equal(buttons.ja.attrs['aria-pressed'],'true');
+ assert.equal(window.rrApplyEnglishWithoutReload(),true);
+ assert.equal(document.documentElement.lang,'en');
+ buttons.ja.click();
+ assert.equal(values.get('runners-rings-language'),'ja');
+ assert.equal(document.documentElement.lang,'ja');
 });
