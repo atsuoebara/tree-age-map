@@ -32,6 +32,15 @@ export function progress(start,km){
  const next=done?null:stops[reached+1],last=stops[reached];
  return {stops,reached,done,metres,remaining:done?0:next.threshold-metres,legMetres:metres-last.threshold,legTotal:done?0:next.threshold-last.threshold};
 }
+// Checkpoints are distance-only, relative to the runner's chosen start.
+export function milestoneProgress(metres){
+ if(!Number.isSafeInteger(metres)||metres<0)throw Error('Invalid checkpoint distance');
+ const m=Math.min(metres,CYCLE_M),step=100000;
+ const done=m===CYCLE_M,last=Math.floor(m/step)*step;
+ const next=done?null:Math.min(last+step,CYCLE_M);
+ return {done,last,next,remaining:done?0:next-m,fraction:done?1:(m-last)/(next-last),
+  count100:Math.floor(m/100000),count500:Math.floor(m/500000),count1000:Math.floor(m/1000000)};
+}
 export function localDate(d=new Date()){
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
