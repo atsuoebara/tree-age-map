@@ -30,6 +30,10 @@ test('change and cancel start without resetting distance or crossing accounts (s
   await wait(()=>!get('journey').hidden);
   assert.match(get('distance').textContent,/1,200.0 km/);
   assert.match(get('thanksTitle').textContent,/韓国/);
+  assert.equal(get('journeyMapPanel').hidden,false);
+  assert.match(get('journeyMapLocation').textContent,/仮想現在地：北緯.*東経/);
+  assert.match(get('journeyMapFallback').textContent,/地図を表示できません/);
+  const jpMap=get('journeyMapLocation').textContent;
   assert.equal(get('milestonePanel').hidden,false);
   assert.match(get('milestoneNext').textContent,/1,300.0 km/);
   assert.match(get('milestoneLast').textContent,/1,200.0 km/);
@@ -37,6 +41,7 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.match(get('geoRemaining').textContent,/199.4 km/);assert.equal(get('geoList').children.length,10);
   assert.match(get('milestoneCounts').textContent,/100kmごと：12回.*500kmごと：2回.*1,000kmごと：1回/);
   get('language').onclick();assert.match(get('milestoneNext').textContent,/Next checkpoint: 1,300.0 km/);
+  assert.match(get('journeyMapLocation').textContent,/Virtual location:/);
   assert.match(get('milestoneCounts').textContent,/Every 1,000 km: 1/);assert.match(get('geoNext').textContent,/Yellow Sea/);get('language').onclick();
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');
   const firstReads=reads;
@@ -48,6 +53,7 @@ test('change and cancel start without resetting distance or crossing accounts (s
   failWrite=false;get('confirm').onclick();
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'DE');
   assert.equal(get('choose').hidden,true);assert.match(get('distance').textContent,/1,200.0 km/);
+  assert.notEqual(get('journeyMapLocation').textContent,jpMap);
   assert.match(get('thanksTitle').textContent,/フランス/);assert.equal(reads,firstReads);
   assert.match(get('milestoneNext').textContent,/1,300.0 km/);
   assert.match(get('geoLast').textContent,/イギリス海峡/);assert.match(get('geoNext').textContent,/ロンドン/);
@@ -59,6 +65,7 @@ test('change and cancel start without resetting distance or crossing accounts (s
   get('changeStart').onclick();user='mock-b';authCallback('SIGNED_IN',{user:{id:'mock-b'}});
   await wait(()=>!get('choose').hidden&&get('start').children.length===13);
   assert.equal(get('journey').hidden,true);assert.equal(get('distance').textContent,'');
+  assert.equal(get('journeyMapPanel').hidden,true);assert.equal(get('journeyMapLocation').textContent,'');
   assert.equal(get('geoPanel').hidden,true);assert.equal(get('geoList').children.length,0);assert.equal(get('geoNext').textContent,'');assert.equal(get('geoDetail').textContent,'');
   assert.equal(get('milestonePanel').hidden,true);assert.equal(get('milestoneCounts').textContent,'');assert.equal(get('milestoneNext').textContent,'');assert.equal(get('milestoneProgress').value,0);
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-b'),undefined);

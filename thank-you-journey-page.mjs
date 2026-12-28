@@ -1,5 +1,6 @@
 import {ROUTE,START_DATE,CYCLE_M,progress,milestoneProgress,localDate,fetchDistance} from './thank-you-journey-core.mjs?v=2026122806';
 import {geographyProgress} from './thank-you-journey-geography.mjs?v=2026122807';
+import {mapJourney,drawJourneyMap,clearJourneyMap} from './thank-you-journey-map.mjs?v=2026122808';
 const $=id=>document.getElementById(id);
 const sb=window.supabase?.createClient('https://fhwvntpzwyenendhcgbw.supabase.co','sb_publishable_8ZhwV5lVHGbud8v6AS3YBQ_C78JbXyM',{auth:{persistSession:true,autoRefreshToken:true}});
 function read(k){try{return localStorage.getItem(k)}catch{return null}}
@@ -13,6 +14,10 @@ const validStart=x=>ROUTE.some(p=>p.code===x);
 function clearSensitive(){
  owner=null;start=null;result=null;busy=false;storageIssue=false;editing=false;$('journey').hidden=true;$('choose').hidden=true;
  for(const id of ['distance','total','wholeLabel','current','next','leg','missing','thanksTitle','thanksMessage'])$(id).textContent='';
+ if($('journeyMapPanel')){
+  $('journeyMapPanel').hidden=true;clearJourneyMap($('journeyMap'));
+  for(const id of ['journeyMapTitle','journeyMapLegend','journeyMapLocation','journeyMapNotice','journeyMapFallback'])$(id).textContent='';
+ }
  if($('milestonePanel')){
   $('milestonePanel').hidden=true;
   for(const id of ['milestoneTitle','milestoneNext','milestoneRemaining','milestoneLast','milestoneCounts'])$(id).textContent='';
@@ -55,6 +60,21 @@ function geoCoordinates(c){
  return tr((c.lat>=0?'北緯':'南緯')+number(c.lat)+'°・'+(c.lon>=0?'東経':'西経')+number(c.lon)+'°',
   number(c.lat)+'°'+(c.lat>=0?'N':'S')+', '+number(c.lon)+'°'+(c.lon>=0?'E':'W'));
 }
+function renderJourneyMap(p){
+ if(!$('journeyMapPanel'))return;
+ const map=mapJourney(p);
+ $('journeyMapTitle').textContent=tr('世界を巡る旅の地図','Your world journey map');
+ $('journeyMapLocation').textContent=tr('仮想現在地：','Virtual location: ')+geoCoordinates(map.current);
+ $('journeyMapLegend').textContent=tr('灰色：これから ／ 水色：走破済み ／ 黄色の輪：出発地 ／ オレンジ：現在地',
+  'Grey: upcoming / Teal: completed / Yellow ring: start / Orange: current location');
+ $('journeyMapNotice').textContent=tr('走行距離から計算した仮想の現在地です。実際のGPSではありません。地理データ：Natural Earth。',
+  'Approximate virtual location calculated from run distances, not actual GPS. Geography: Natural Earth.');
+ const drawn=drawJourneyMap($('journeyMap'),map);
+ $('journeyMap').hidden=!drawn;
+ $('journeyMapLegend').hidden=!drawn;
+ $('journeyMapFallback').textContent=drawn?'':tr('この端末では地図を表示できません。旅の進捗は引き続き確認できます。','The map is unavailable on this device. Your journey progress is still available.');
+ $('journeyMapPanel').hidden=false;
+}
 function renderGeography(p){
  if(!$('geoPanel'))return;
  const g=geographyProgress(p);
@@ -92,6 +112,7 @@ function render(){
  }
  if($('journey').hidden)return;
  const p=progress(start,result.km),last=p.stops[p.reached].p,next=p.stops[p.reached+1]?.p;
+ renderJourneyMap(p);
  renderMilestones(p.metres);
  renderGeography(p);
  $('distance').textContent=fmt(result.km);
