@@ -1,0 +1,83 @@
+import {ROUTE,START_DATE,CYCLE_M,progress,localDate,fetchDistance} from './thank-you-journey-core.mjs';
+const $=id=>document.getElementById(id);
+const sb=window.supabase?.createClient('https://fhwvntpzwyenendhcgbw.supabase.co','sb_publishable_8ZhwV5lVHGbud8v6AS3YBQ_C78JbXyM',{auth:{persistSession:true,autoRefreshToken:true}});
+function read(k){try{return localStorage.getItem(k)}catch{return null}}
+function write(k,v){try{localStorage.setItem(k,v);return localStorage.getItem(k)===v}catch{return false}}
+let en=read('runners-rings-language')==='en',owner=null,start=null,result=null,generation=0,state='loading',storageIssue=false,busy=false;
+const tr=(ja,eng)=>en?eng:ja;
+const name=p=>p.flag+' '+(en?p.en:p.ja)+' · '+(en?p.cityEn:p.cityJa);
+const fmt=km=>new Intl.NumberFormat(en?'en':'ja',{minimumFractionDigits:1,maximumFractionDigits:1}).format(km)+' km';
+const key=()=> 'rr-thank-you-journey-v1:'+owner;
+const validStart=x=>ROUTE.some(p=>p.code===x);
+function clearSensitive(){
+ owner=null;start=null;result=null;busy=false;storageIssue=false;$('journey').hidden=true;$('choose').hidden=true;
+ for(const id of ['distance','total','wholeLabel','current','next','leg','missing','thanksTitle','thanksMessage'])$(id).textContent='';
+ $('stops').replaceChildren();$('start').replaceChildren();$('wholeProgress').value=0;$('legProgress').value=0;$('thanks').hidden=true;
+}
+function labels(){
+ document.documentElement.lang=en?'en':'ja';$('language').textContent=en?'日本語':'EN';
+ const entries={heading:['お礼の旅巡り','Thank You Journey'],lead:['走った距離が、ありがとうに変わる。','Every kilometre carries a thank you.'],chooseTitle:['出発国・地域を選ぶ','Choose your starting country or territory'],chooseHelp:['居住国を自分で選んでください。対象外の場合は12の国・地域から選べます。選択はこの端末・アカウント専用で、他の端末では再選択が必要です。','Choose your country of residence, or any of the 12 destinations if it is not listed. Your choice is saved for this account in this browser only; select again on another device.'],startLabel:['出発国・地域','Starting country or territory'],confirm:['決定','Confirm'],distanceLabel:['2027年1月1日からの累計距離','Distance since January 1, 2027'],refresh:['更新','Refresh'],routeLabel:['お礼を届ける順番','Your thank-you route'],privacy:['仮想の旅です。距離は記録された走行距離から計算します。位置情報や進捗を公開しません。','This is a virtual journey based on saved run distances. Your location and progress are not published.'],back:['トップへ戻る','Back to home']};
+ for(const [id,words] of Object.entries(entries))$(id).textContent=tr(...words);
+}
+function render(){
+ labels();
+ const messages={loading:tr('読み込み中…','Loading…'),login:tr('Runner’s Ringsでログインしてから開いてください。','Sign in to Runner’s Rings first.'),ready:tr('',''),error:tr('読み込めませんでした。再読み込みしてください。','Could not load. Please reload.'),waiting:tr('旅は2027年1月1日に始まります。','Your journey begins on January 1, 2027.')};
+ $('status').textContent=storageIssue?tr('出発地を保存できませんでした。ブラウザの保存設定をご確認ください。','Could not save your starting point. Check browser storage settings.'):messages[state]||'';
+ $('choose').hidden=!owner||!!start;
+ $('journey').hidden=!owner||!start||!result||state==='error';
+ if(owner&&!start){
+  const old=$('start').value;
+  $('start').replaceChildren(new Option(tr('選択してください','Choose a country or territory'),''),...ROUTE.map(p=>new Option(name(p),p.code)));
+  $('start').value=validStart(old)?old:'';
+  $('confirm').disabled=!validStart($('start').value);
+ }
+ if($('journey').hidden)return;
+ const p=progress(start,result.km),last=p.stops[p.reached].p,next=p.stops[p.reached+1]?.p;
+ $('distance').textContent=fmt(result.km);
+ $('total').textContent=tr('一周の距離：','Full journey: ')+fmt(CYCLE_M/1000);
+ $('wholeProgress').value=p.metres/CYCLE_M;$('wholeLabel').textContent=(p.metres/CYCLE_M*100).toFixed(1)+'%';
+ $('current').textContent=p.done?tr('世界一周達成！','Journey complete!'):tr('現在の区間：','Current leg: ')+name(last)+' → '+name(next);
+ $('next').textContent=p.done?tr('出発地に帰ってきました。','You returned to your starting point.'):tr('次の目的地：','Next destination: ')+name(next);
+ $('leg').textContent=p.done?'':tr('到着まで：','Remaining: ')+fmt(p.remaining/1000);
+ $('legProgress').value=p.done?1:p.legMetres/p.legTotal;
+ $('missing').textContent=result.missing?tr('距離不明の記録があるため、集計から除外しています。','Some saved runs have unknown distances and are excluded.'):'';
+ $('thanks').hidden=p.reached===0;
+ if(p.reached>0){$('thanksTitle').textContent=tr('到着しました！ ','Arrived! ')+name(last);$('thanksMessage').textContent=p.done?tr('世界のランナーのみなさん、ありがとう。','Thank you to runners around the world.'):tr(last.ja+'で走ってくれたみなさん、ありがとう。', 'Thank you to everyone who has run in '+last.en+'.');}
+ $('stops').replaceChildren(...p.stops.map(({p:stop,threshold},i)=>{
+  const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
+  a.textContent=name(stop);b.textContent=i===0?tr('出発','Start'):i===p.stops.length-1?(p.done?tr('帰還達成','Returned'):tr('帰還ゴール','Return & finish')):i<=p.reached?tr('到着済み','Arrived'):i===p.reached+1?tr('次の目的地','Next'):fmt(threshold/1000);
+  if(i<=p.reached)li.className='done';li.append(a,b);return li;
+ }));
+ $('refresh').disabled=busy;
+}
+async function refresh(){
+ const token=++generation;clearSensitive();state='loading';render();
+ try{
+  if(!sb)throw Error('Unavailable');
+  const {data,error}=await sb.auth.getUser();if(token!==generation)return;
+  if(error||!data?.user){state='login';render();return;}
+  owner=data.user.id;start=read(key());if(!validStart(start))start=null;
+  const today=localDate();state=today<START_DATE?'waiting':'ready';render();
+  if(!start)return;
+  const expected=owner;busy=true;render();
+  const fetched=await fetchDistance(sb,expected,today,()=>token===generation&&owner===expected);
+  if(token!==generation||owner!==expected)return;
+  result=fetched;busy=false;render();
+ }catch{if(token!==generation)return;clearSensitive();state='error';render();}
+}
+$('language').onclick=()=>{en=!en;write('runners-rings-language',en?'en':'ja');render()};
+$('start').onchange=()=>$('confirm').disabled=!validStart($('start').value);
+$('confirm').onclick=()=>{
+ const value=$('start').value;if(!owner||start||!validStart(value))return;
+ if(!write(key(),value)){storageIssue=true;render();return;}
+ refresh();
+};
+$('refresh').onclick=refresh;
+sb?.auth.onAuthStateChange((event,session)=>{
+ if(['INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)&&(!owner||session?.user?.id===owner))return;
+ if(event==='SIGNED_IN'&&owner&&session?.user?.id===owner)return;
+ ++generation;clearSensitive();state='loading';render();setTimeout(refresh,0);
+});
+window.addEventListener('pagehide',()=>{++generation;clearSensitive()});
+window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
+refresh();
