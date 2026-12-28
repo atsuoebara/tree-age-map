@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
+test('change and cancel start without resetting distance or crossing accounts (synthetic DOM)',async()=>{
+ class Element{
+  constructor(){this.hidden=false;this.value='';this.textContent='';this.children=[];this.disabled=false}
+  replaceChildren(...x){this.children=x;this.value=x[0]?.value??''}
+  append(...x){this.children.push(...x)}
+  focus(){}
+ }
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id)};
+ const memory=new Map();let failWrite=false,user='mock-a',authCallback,reads=0;
+ globalThis.document={getElementById:get,documentElement:{},createElement:()=>new Element()};
+ globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value}};
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>memory.get(k)??null,setItem(k,v){if(failWrite)throw Error('blocked');memory.set(k,v)}}});
+ globalThis.window={addEventListener(){},supabase:{createClient(){return{
+  auth:{getUser:async()=>({data:{user:user?{id:user}:null}}),onAuthStateChange:cb=>authCallback=cb},
+  from(){let filters={},q={};for(const k of ['select','eq','is','gte','lte','gt','order'])q[k]=(...a)=>{filters[k]=a;return q};q.limit=async()=>{reads++;return {data:filters.gt[1]===0?[{id:1,user_id:filters.eq[1],activity_date:'2027-01-01',distance_km:1200,deleted_at:null}]:[]}};return q}
+ }}}};
+ const RealDate=Date;
+ globalThis.Date=class extends RealDate{constructor(...a){super(...(a.length?a:['2027-01-02T12:00:00']))}};
+ const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await delay(1)}throw Error('timed out')};
+ try{
+  await import('../thank-you-journey-page.mjs');
+  await wait(()=>!get('choose').hidden&&get('start').children.length===13);
+  get('start').value='JP';get('start').onchange();get('confirm').onclick();
+  await wait(()=>!get('journey').hidden);
+  assert.match(get('distance').textContent,/1,200.0 km/);
+  assert.match(get('thanksTitle').textContent,/韓国/);
+  assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');
+  const firstReads=reads;
+  get('changeStart').onclick();assert.equal(get('start').value,'JP');
+  get('start').value='DE';get('cancel').onclick();assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');
+  get('changeStart').onclick();assert.equal(get('start').value,'JP');
+  get('start').value='DE';get('start').onchange();failWrite=true;get('confirm').onclick();
+  assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');assert.match(get('status').textContent,/保存できません/);
+  failWrite=false;get('confirm').onclick();
+  assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'DE');
+  assert.equal(get('choose').hidden,true);assert.match(get('distance').textContent,/1,200.0 km/);
+  assert.match(get('thanksTitle').textContent,/フランス/);assert.equal(reads,firstReads);
+  get('changeStart').onclick();user='mock-b';authCallback('SIGNED_IN',{user:{id:'mock-b'}});
+  await wait(()=>!get('choose').hidden&&get('start').children.length===13);
+  assert.equal(get('journey').hidden,true);assert.equal(get('distance').textContent,'');
+  assert.equal(memory.get('rr-thank-you-journey-v1:mock-b'),undefined);
+  user=null;authCallback('SIGNED_OUT',null);await wait(()=>get('status').textContent.includes('ログイン'));
+  assert.equal(get('choose').hidden,true);assert.equal(get('journey').hidden,true);
+ }finally{globalThis.Date=RealDate}
+});
