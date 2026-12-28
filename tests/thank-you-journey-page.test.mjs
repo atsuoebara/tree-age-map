@@ -9,13 +9,13 @@ test('change and cancel start without resetting distance or crossing accounts (s
   focus(){}
  }
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id)};
- const memory=new Map();let failWrite=false,user='mock-a',authCallback,reads=0;
+ const memory=new Map();let failWrite=false,user='mock-a',authCallback,reads=0,km=1200;
  globalThis.document={getElementById:get,documentElement:{},createElement:()=>new Element()};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value}};
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>memory.get(k)??null,setItem(k,v){if(failWrite)throw Error('blocked');memory.set(k,v)}}});
  globalThis.window={addEventListener(){},supabase:{createClient(){return{
   auth:{getUser:async()=>({data:{user:user?{id:user}:null}}),onAuthStateChange:cb=>authCallback=cb},
-  from(){let filters={},q={};for(const k of ['select','eq','is','gte','lte','gt','order'])q[k]=(...a)=>{filters[k]=a;return q};q.limit=async()=>{reads++;return {data:filters.gt[1]===0?[{id:1,user_id:filters.eq[1],activity_date:'2027-01-01',distance_km:1200,deleted_at:null}]:[]}};return q}
+  from(){let filters={},q={};for(const k of ['select','eq','is','gte','lte','gt','order'])q[k]=(...a)=>{filters[k]=a;return q};q.limit=async()=>{reads++;return {data:filters.gt[1]===0?[{id:1,user_id:filters.eq[1],activity_date:'2027-01-01',distance_km:km,deleted_at:null}]:[]}};return q}
  }}}};
  const RealDate=Date;
  globalThis.Date=class extends RealDate{constructor(...a){super(...(a.length?a:['2027-01-02T12:00:00']))}};
@@ -30,6 +30,12 @@ test('change and cancel start without resetting distance or crossing accounts (s
   await wait(()=>!get('journey').hidden);
   assert.match(get('distance').textContent,/1,200.0 km/);
   assert.match(get('thanksTitle').textContent,/韓国/);
+  assert.equal(get('milestonePanel').hidden,false);
+  assert.match(get('milestoneNext').textContent,/1,300.0 km/);
+  assert.match(get('milestoneLast').textContent,/1,200.0 km/);
+  assert.match(get('milestoneCounts').textContent,/100kmごと：12回.*500kmごと：2回.*1,000kmごと：1回/);
+  get('language').onclick();assert.match(get('milestoneNext').textContent,/Next checkpoint: 1,300.0 km/);
+  assert.match(get('milestoneCounts').textContent,/Every 1,000 km: 1/);get('language').onclick();
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'JP');
   const firstReads=reads;
   get('changeStart').onclick();assert.equal(get('start').value,'JP');
@@ -41,9 +47,15 @@ test('change and cancel start without resetting distance or crossing accounts (s
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-a'),'DE');
   assert.equal(get('choose').hidden,true);assert.match(get('distance').textContent,/1,200.0 km/);
   assert.match(get('thanksTitle').textContent,/フランス/);assert.equal(reads,firstReads);
+  assert.match(get('milestoneNext').textContent,/1,300.0 km/);
+  km=499.999;get('refresh').onclick();await wait(()=>!get('journey').hidden);
+  assert.match(get('milestoneNext').textContent,/500.0 km/);
+  assert.match(get('milestoneRemaining').textContent,/0.1 km/);
+  assert.match(get('milestoneCounts').textContent,/500kmごと：0回/);
   get('changeStart').onclick();user='mock-b';authCallback('SIGNED_IN',{user:{id:'mock-b'}});
   await wait(()=>!get('choose').hidden&&get('start').children.length===13);
   assert.equal(get('journey').hidden,true);assert.equal(get('distance').textContent,'');
+  assert.equal(get('milestonePanel').hidden,true);assert.equal(get('milestoneCounts').textContent,'');assert.equal(get('milestoneNext').textContent,'');assert.equal(get('milestoneProgress').value,0);
   assert.equal(memory.get('rr-thank-you-journey-v1:mock-b'),undefined);
   user=null;authCallback('SIGNED_OUT',null);await wait(()=>get('status').textContent.includes('ログイン'));
   assert.equal(get('choose').hidden,true);assert.equal(get('journey').hidden,true);
