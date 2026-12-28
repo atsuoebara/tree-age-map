@@ -195,7 +195,12 @@ async function refresh(){
   result=fetched;busy=false;render();
  }catch{if(token!==generation)return;clearSensitive();state='error';render();}
 }
-$('language').onclick=()=>{en=!en;write('runners-rings-language',en?'en':'ja');render()};
+// Shared site navigation uses these hooks for live language changes without reload.
+function setJourneyLanguage(next){en=next==='en';render();return true;}
+window.rrApplyEnglishWithoutReload=()=>setJourneyLanguage('en');
+window.rrRestoreJapaneseWithoutReload=()=>setJourneyLanguage('ja');
+// Retain the legacy button only if the shared navigation cannot load.
+$('language').onclick=()=>{const next=en?'ja':'en';write('runners-rings-language',next);setJourneyLanguage(next)};
 $('start').onchange=()=>$('confirm').disabled=!validStart($('start').value);
 $('confirm').onclick=()=>{
  const value=$('start').value;if(!owner||(start&&!editing)||!validStart(value))return;

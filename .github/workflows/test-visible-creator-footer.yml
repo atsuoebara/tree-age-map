@@ -9,6 +9,9 @@ on:
       - 'scripts/test-visible-creator-footer.cjs'
       - 'scripts/test-visible-amazon-top.cjs'
       - 'scripts/test-home-feature-cards-browser.cjs'
+      - 'scripts/test-journey-shared-nav-browser.cjs'
+      - 'thank-you-journey*.mjs'
+      - 'thank-you-journey.html'
       - '.github/workflows/test-visible-creator-footer.yml'
 
 permissions:
@@ -34,3 +37,5 @@ jobs:
 
       - name: Check both home card layouts in Chromium and WebKit
         run: node scripts/test-home-feature-cards-browser.cjs
+      - name: Check Journey shared header/footer and bilingual state in Chromium and WebKit
+        run: node scripts/test-journey-shared-nav-browser.cjs
