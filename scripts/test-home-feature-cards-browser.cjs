@@ -98,6 +98,44 @@ async function geometry(grid,width){
           }finally{release();await context.close();}
         }
       }
+      // The shop uses the real shared navigation, without any account or external traffic.
+      for(const width of [320,390,1024]){
+        const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
+        let shared=true;
+        try{
+          await context.route('**/*',route=>{
+            const url=new URL(route.request().url());
+            if(url.origin!==origin)return route.abort();
+            if(url.pathname==='/rings-shop.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:fs.readFileSync('rings-shop.html','utf8')});
+            if(url.pathname==='/rr-site-nav.js'&&shared)return route.fulfill({contentType:'application/javascript; charset=utf-8',body:fs.readFileSync('rr-site-nav.js','utf8')});
+            if(files.has(url.pathname))return route.fulfill({contentType:'image/webp',body:files.get(url.pathname)});
+            if(['/assets/rings-shop/shirt-front.webp','/assets/rings-shop/shirt-back.webp'].includes(url.pathname))return route.fulfill({contentType:'image/webp',body:fs.readFileSync('.'+url.pathname)});
+            return route.abort();
+          });
+          const page=await context.newPage();
+          await page.goto(origin+'/rings-shop.html');
+          assert.ok(await page.locator('#rrGlobalNavigation').isVisible());
+          assert.ok(await page.locator('#rrGlobalFooter').isVisible());
+          assert.equal(await page.locator('header.rrShopFallback').isVisible(),false);
+          assert.equal(await page.locator('footer.rrShopFallback').isVisible(),false);
+          assert.equal(await page.locator('#rrGlobalFooter a[href="./terms.html"]').count(),1);
+          for(const lang of ['en','ja']){
+            await page.locator('#rrNavLanguage button[data-rr-lang="'+lang+'"]').click();
+            assert.equal(await page.locator('html').getAttribute('lang'),lang);
+            assert.ok(await page.locator('main .goods h2[data-lang="'+lang+'"]').isVisible());
+            assert.equal(await page.locator('main .goods h2[data-lang="'+(lang==='ja'?'en':'ja')+'"]').isVisible(),false);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+          }
+          assert.equal(await page.locator('main a.cta').count(),2);
+          shared=false;
+          await page.reload();
+          assert.ok(await page.locator('header.rrShopFallback').isVisible());
+          assert.ok(await page.locator('footer.rrShopFallback').isVisible());
+          await page.locator('header.rrShopFallback #en').click();
+          assert.equal(await page.locator('html').getAttribute('lang'),'en');
+          console.log('PASS '+engine+' shop '+width+'px shared nav/footer, JA/EN and fallback');
+        }finally{await context.close();}
+      }
     }finally{await browser.close();}
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});
