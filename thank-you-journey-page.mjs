@@ -1,4 +1,4 @@
-import {ROUTE,START_DATE,CYCLE_M,progress,localDate,fetchDistance} from './thank-you-journey-core.mjs';
+import {ROUTE,START_DATE,CYCLE_M,progress,milestoneProgress,localDate,fetchDistance} from './thank-you-journey-core.mjs?v=2026122806';
 const $=id=>document.getElementById(id);
 const sb=window.supabase?.createClient('https://fhwvntpzwyenendhcgbw.supabase.co','sb_publishable_8ZhwV5lVHGbud8v6AS3YBQ_C78JbXyM',{auth:{persistSession:true,autoRefreshToken:true}});
 function read(k){try{return localStorage.getItem(k)}catch{return null}}
@@ -12,12 +12,32 @@ const validStart=x=>ROUTE.some(p=>p.code===x);
 function clearSensitive(){
  owner=null;start=null;result=null;busy=false;storageIssue=false;editing=false;$('journey').hidden=true;$('choose').hidden=true;
  for(const id of ['distance','total','wholeLabel','current','next','leg','missing','thanksTitle','thanksMessage'])$(id).textContent='';
+ if($('milestonePanel')){
+  $('milestonePanel').hidden=true;
+  for(const id of ['milestoneTitle','milestoneNext','milestoneRemaining','milestoneLast','milestoneCounts'])$(id).textContent='';
+  $('milestoneProgress').value=0;
+ }
  $('stops').replaceChildren();$('start').replaceChildren();$('wholeProgress').value=0;$('legProgress').value=0;$('thanks').hidden=true;
 }
 function labels(){
  document.documentElement.lang=en?'en':'ja';document.title=tr("Rings Journey（お礼の旅巡り） | Runner's Rings","Rings Journey | Runner's Rings");$('language').textContent=en?'日本語':'EN';
- const entries={heading:['Rings Journey','Rings Journey'],journeySubtitle:['お礼の旅巡り','Thank You Journey'],lead:['走った距離が、ありがとうに変わる。','Every kilometre carries a thank you.'],chooseTitle:['出発国・地域を選ぶ','Choose your starting country or territory'],chooseHelp:['居住国を自分で選んでください。対象外の場合は12の国・地域から選べます。選択はこの端末・アカウント専用で、他の端末では再選択が必要です。','Choose your country of residence, or any of the 12 destinations if it is not listed. Your choice is saved for this account in this browser only; select again on another device.'],startLabel:['出発国・地域','Starting country or territory'],confirm:['決定','Confirm'],cancel:['キャンセル','Cancel'],changeStart:['出発国を変更','Change starting country'],changeHelp:['変更すると、今までの累計距離はそのままに、出発国・到着順・到着状況を再計算します。','Changing the start recalculates your route and arrivals without changing your accumulated distance.'],roadmap:['100km・500km・1,000kmの記念や通過都市の紹介は、今後追加予定です。','Milestones at 100, 500 and 1,000 km and intermediate-city stories are planned for a later update.'],distanceLabel:['2027年1月1日からの累計距離','Distance since January 1, 2027'],refresh:['更新','Refresh'],routeLabel:['お礼を届ける順番','Your thank-you route'],privacy:['仮想の旅です。距離は記録された走行距離から計算します。位置情報や進捗を公開しません。','This is a virtual journey based on saved run distances. Your location and progress are not published.'],back:['トップへ戻る','Back to home']};
+ const entries={heading:['Rings Journey','Rings Journey'],journeySubtitle:['お礼の旅巡り','Thank You Journey'],lead:['走った距離が、ありがとうに変わる。','Every kilometre carries a thank you.'],chooseTitle:['出発国・地域を選ぶ','Choose your starting country or territory'],chooseHelp:['居住国を自分で選んでください。対象外の場合は12の国・地域から選べます。選択はこの端末・アカウント専用で、他の端末では再選択が必要です。','Choose your country of residence, or any of the 12 destinations if it is not listed. Your choice is saved for this account in this browser only; select again on another device.'],startLabel:['出発国・地域','Starting country or territory'],confirm:['決定','Confirm'],cancel:['キャンセル','Cancel'],changeStart:['出発国を変更','Change starting country'],changeHelp:['変更すると、今までの累計距離はそのままに、出発国・到着順・到着状況を再計算します。','Changing the start recalculates your route and arrivals without changing your accumulated distance.'],roadmap:['通過都市や海上地点の紹介、記念カードは今後追加予定です。','Intermediate-city and ocean checkpoints, and commemorative cards, are planned for a later update.'],distanceLabel:['2027年1月1日からの累計距離','Distance since January 1, 2027'],refresh:['更新','Refresh'],routeLabel:['お礼を届ける順番','Your thank-you route'],privacy:['仮想の旅です。距離は記録された走行距離から計算します。位置情報や進捗を公開しません。','This is a virtual journey based on saved run distances. Your location and progress are not published.'],back:['トップへ戻る','Back to home']};
  for(const [id,words] of Object.entries(entries))$(id).textContent=tr(...words);
+}
+function renderMilestones(metres){
+ // Old cached HTML may not have this panel. Keep the existing journey usable.
+ if(!$('milestonePanel'))return;
+ const m=milestoneProgress(metres);
+ $('milestoneTitle').textContent=tr('旅のチェックポイント','Journey checkpoints');
+ $('milestoneNext').textContent=m.done?tr('🎉 世界一周達成！','🎉 Journey complete!'):
+  (m.next===CYCLE_M?tr('次は帰還ゴール：','Next: return & finish: '):tr('次のチェックポイント：','Next checkpoint: '))+fmt(m.next/1000);
+ $('milestoneRemaining').textContent=m.done?'':tr('あと：','Remaining: ')+fmt(Math.ceil(m.remaining/100)/10);
+ $('milestoneProgress').value=m.fraction;
+ $('milestoneLast').textContent=m.last?tr('✓ 最新の通過記念：','✓ Latest checkpoint: ')+fmt(m.last/1000):tr('最初の100kmから、旅を楽しもう。','Enjoy the journey, starting with the first 100 km.');
+ const count=n=>new Intl.NumberFormat(en?'en':'ja').format(n);
+ $('milestoneCounts').textContent=tr('100kmごと：'+count(m.count100)+'回 ／ 500kmごと：'+count(m.count500)+'回 ／ 1,000kmごと：'+count(m.count1000)+'回',
+  'Every 100 km: '+count(m.count100)+' / Every 500 km: '+count(m.count500)+' / Every 1,000 km: '+count(m.count1000));
+ $('milestonePanel').hidden=false;
 }
 function render(){
  labels();
@@ -34,6 +54,7 @@ function render(){
  }
  if($('journey').hidden)return;
  const p=progress(start,result.km),last=p.stops[p.reached].p,next=p.stops[p.reached+1]?.p;
+ renderMilestones(p.metres);
  $('distance').textContent=fmt(result.km);
  $('total').textContent=tr('一周の距離：','Full journey: ')+fmt(CYCLE_M/1000);
  $('wholeProgress').value=p.metres/CYCLE_M;$('wholeLabel').textContent=(p.metres/CYCLE_M*100).toFixed(1)+'%';
