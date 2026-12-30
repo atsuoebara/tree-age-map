@@ -122,7 +122,20 @@ if(process.argv.includes('--self-test')){
 const base=process.env.SUPABASE_URL, secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
 if(!base||!secret)throw Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
 const headers={apikey:secret,Authorization:`Bearer ${secret}`,'Content-Type':'application/json'};
-async function request(uri,init={}){const r=await fetch(`${base.replace(/\/$/,'')}/rest/v1/${uri}`,{...init,headers:{...headers,...init.headers}});if(!r.ok)throw Error(`${r.status} ${uri.split('?')[0]}: ${(await r.text()).slice(0,500)}`);const t=await r.text();return t?JSON.parse(t):null;}
+async function request(uri, init = {}) {
+  // Never include a response body, URL, or underlying exception in public logs.
+  try {
+    const response = await fetch(`${base.replace(/\/$/, '')}/rest/v1/${uri}`, {
+      ...init,
+      headers: { ...headers, ...init.headers }
+    });
+    if (!response.ok) throw Error('Request failed');
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } catch {
+    throw Error('Rings Today sync request failed.');
+  }
+}
 
 const grid=loadGlobalGrid();
 const stateRows=await request(`rings_today_sync_state?select=last_run_id&activity_year=eq.${year}&limit=1`);
@@ -141,4 +154,4 @@ for(const run of runs){
 if(runsProcessed){
   await request('rings_today_sync_state?on_conflict=activity_year',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{activity_year:year,last_run_id:lastRunId,updated_at:new Date().toISOString()}])});
 }
-console.log(`Rings Today ${year}: processed ${runsProcessed} runs through id ${lastRunId}; upserted ${rowsWritten} region rows.${runs.length<batchLimit?' Caught up for now.':''}`);
+console.log('Rings Today sync completed.');
