@@ -332,16 +332,18 @@ const headers = {
 };
 
 async function request(uri, init = {}) {
-  const response = await fetch(`${base.replace(/\/$/, '')}/rest/v1/${uri}`, {
-    ...init,
-    headers: { ...headers, ...init.headers }
-  });
-  if (!response.ok) {
-    const body = (await response.text()).slice(0, 700);
-    throw Error(`${response.status} ${uri.split('?')[0]}: ${body}`);
+  // Never include a response body, URL, or underlying exception in public logs.
+  try {
+    const response = await fetch(`${base.replace(/\/$/, '')}/rest/v1/${uri}`, {
+      ...init,
+      headers: { ...headers, ...init.headers }
+    });
+    if (!response.ok) throw Error('Request failed');
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } catch {
+    throw Error('Rings Territory World sync request failed.');
   }
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
 }
 
 let userOffset = 0;
@@ -419,9 +421,4 @@ while (true) {
   if (users.length < 100) break;
 }
 
-console.log(
-  `Rings Territory ${config.countryCode} ${config.adminLevel} ${year}: ` +
-  `processed ${usersProcessed} opted-in users, ${runsProcessed} runs, ` +
-  `${runsWithCountryDistance} runs had in-country distance, ` +
-  `upserted ${rowsWritten} region-distance rows.`
-);
+console.log('Rings Territory World sync completed.');
