@@ -19,7 +19,20 @@ const base=process.env.SUPABASE_URL,secret=process.env.SUPABASE_SERVICE_ROLE_KEY
 if(!base||!secret)throw Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as GitHub Actions secrets.');
 const year=Number(process.env.EXPLORE_YEAR||new Date().getUTCFullYear());if(!Number.isInteger(year)||year<2000||year>2099)throw Error('Invalid EXPLORE_YEAR');
 const headers={apikey:secret,Authorization:`Bearer ${secret}`,'Content-Type':'application/json'};
-async function request(uri,init={}){const r=await fetch(`${base.replace(/\/$/,'')}/rest/v1/${uri}`,{...init,headers:{...headers,...init.headers}});if(!r.ok)throw Error(`${r.status} ${uri.split('?')[0]}: ${(await r.text()).slice(0,300)}`);const txt=await r.text();return txt?JSON.parse(txt):null;}
+async function request(uri, init = {}) {
+  // Never include a response body, URL, or underlying exception in public logs.
+  try {
+    const response = await fetch(`${base.replace(/\/$/, '')}/rest/v1/${uri}`, {
+      ...init,
+      headers: { ...headers, ...init.headers }
+    });
+    if (!response.ok) throw Error('Request failed');
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } catch {
+    throw Error('EXPLORE sync request failed.');
+  }
+}
 const grid=loadBoundaries();let userOffset=0,processed=0,written=0;
 while(true){const users=await request(`ranking_settings?select=user_id&join_explore=eq.true&order=user_id&limit=100&offset=${userOffset}`);if(!users.length)break;for(const user of users){let runOffset=0;while(true){const runs=await request(`runs?select=id,activity_date,route&user_id=eq.${encodeURIComponent(user.user_id)}&activity_date=gte.${year}-01-01&activity_date=lt.${year+1}-01-01&deleted_at=is.null&route=not.is.null&order=id&limit=50&offset=${runOffset}`);if(!runs.length)break;for(const run of runs){if(!Array.isArray(run.route))continue;const found=matchRoute(run.route,grid);const rows=found.map(f=>({user_id:user.user_id,run_id:run.id,activity_year:year,run_country:f.country,region_code:f.code,region_name:f.name}));if(rows.length){await request('ranking_explore_verified?on_conflict=run_id,run_country,region_code',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});written+=rows.length;}processed++;}runOffset+=runs.length;if(runs.length<50)break;}}userOffset+=users.length;if(users.length<100)break;}
-console.log(`EXPLORE ${year}: processed ${processed} opted-in runs, upserted ${written} verified run-region matches in ${Object.keys(countries).length} countries.`);
+console.log('EXPLORE sync completed.');

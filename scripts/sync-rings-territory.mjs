@@ -187,15 +187,18 @@ const headers = {
 };
 
 async function request(uri, init = {}) {
-  const response = await fetch(`${base.replace(/\/$/,'')}/rest/v1/${uri}`, {
-    ...init,
-    headers: { ...headers, ...init.headers }
-  });
-  if (!response.ok) {
-    throw Error(`${response.status} ${uri.split('?')[0]}: ${(await response.text()).slice(0, 500)}`);
+  // Never include a response body, URL, or underlying exception in public logs.
+  try {
+    const response = await fetch(`${base.replace(/\/$/, '')}/rest/v1/${uri}`, {
+      ...init,
+      headers: { ...headers, ...init.headers }
+    });
+    if (!response.ok) throw Error('Request failed');
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } catch {
+    throw Error('Rings Territory sync request failed.');
   }
-  const txt = await response.text();
-  return txt ? JSON.parse(txt) : null;
 }
 
 const grid = loadMunicipalities();
@@ -268,7 +271,4 @@ while (true) {
   if (users.length < 100) break;
 }
 
-console.log(
-  `Rings Territory ${year}: processed ${usersProcessed} opted-in users, ` +
-  `${runsProcessed} runs, upserted ${rowsWritten} run-municipality distance rows.`
-);
+console.log('Rings Territory sync completed.');

@@ -1,0 +1,25 @@
+name: Sync public log privacy checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/sync-rings-today.mjs'
+      - 'scripts/sync-rings-territory.mjs'
+      - 'scripts/sync-rings-territory-world.mjs'
+      - 'scripts/sync-ranking-explore.mjs'
+      - 'scripts/test-sync-public-logs.mjs'
+      - '.github/workflows/sync-public-log-privacy-check.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify synchronization and logs using synthetic fixtures only
+        run: node --test scripts/test-sync-public-logs.mjs
