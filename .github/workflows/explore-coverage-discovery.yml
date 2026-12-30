@@ -1,59 +1,25 @@
-name: Discover unsupported EXPLORE countries (private)
+name: EXPLORE coverage validation (synthetic only)
 
+# Live discovery must not run on a public repository. Keep this workflow
+# disabled until the private execution and output destination are approved.
 on:
   workflow_dispatch:
-    inputs:
-      year:
-        description: 'Year to inspect (blank = current UTC year)'
-        required: false
-        type: string
-  schedule:
-    - cron: '0 0 * * *'
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
-  discover:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      - name: Validate world boundaries
+      - name: Validate world boundaries (synthetic coordinates only)
         run: node scripts/detect-explore-coverage.mjs --self-test
-
-      - name: Detect unsupported countries (no database writes)
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          REQUESTED_YEAR: ${{ inputs.year }}
-        run: |
-          export EXPLORE_YEAR="${REQUESTED_YEAR:-$(date -u +%Y)}"
-          node scripts/detect-explore-coverage.mjs
-
-      - name: Store private aggregate report
-        uses: actions/upload-artifact@v4
-        with:
-          name: explore-coverage-private-report
-          path: explore-coverage-report.json
-          retention-days: 7
-
-      - name: Create Issue when unsupported countries are found
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          COUNT=$(node -e "const r=require('./explore-coverage-report.json'); console.log((r.unsupported || []).length)")
-          if [ "$COUNT" -gt 0 ]; then
-            echo "Unsupported countries found: $COUNT"
-            gh issue create \
-              --title "🌍 EXPLORE: Unsupported country detected" \
-              --body-file explore-coverage-report.json
-          else
-            echo "No unsupported countries found. No Issue created."
-          fi
+      - name: Verify live discovery is blocked in GitHub Actions
+        run: node --test scripts/test-explore-coverage-privacy.mjs
