@@ -1,0 +1,31 @@
+name: EXPLORE coverage privacy checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/explore-coverage-discovery.yml'
+      - '.github/workflows/explore-coverage-privacy-check.yml'
+      - 'scripts/detect-explore-coverage.mjs'
+      - 'scripts/test-explore-coverage-privacy.mjs'
+      - 'runners-rings-world-adm0.geojson'
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: node --check scripts/detect-explore-coverage.mjs
+      - name: Validate boundaries with synthetic coordinates
+        run: node scripts/detect-explore-coverage.mjs --self-test
+      - name: Check fail-closed behavior
+        run: node --test scripts/test-explore-coverage-privacy.mjs
