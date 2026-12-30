@@ -506,5 +506,9 @@
   "journal-20261230-205726-aa3c7408": {
     "status": "ready",
     "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/143/0c0b529d-f458-4d80-8f86-6bca8bab1b4b.png"
+  },
+  "journal-20261230-ranna-rings-people": {
+    "status": "ready",
+    "url": "https://fhwvntpzwyenendhcgbw.supabase.co/storage/v1/object/public/journal-images/posts/144/d0d030c8-6a49-4799-a796-5dd7dc2bf5ea.jpg"
   }
 }
