@@ -5,6 +5,7 @@ on:
     paths:
       - 'index.html'
       - 'scripts/test-cloud-list-egress.cjs'
+      - 'tests/cloud-map-new-year-refresh.cjs'
       - '.github/workflows/test-cloud-list-egress.yml'
   workflow_dispatch:
 
@@ -21,3 +22,5 @@ jobs:
           node-version: '20'
       - name: Verify reopen cache and mandatory refresh
         run: node scripts/test-cloud-list-egress.cjs
+      - name: Verify map and year refresh with synthetic runs
+        run: node --test tests/cloud-map-new-year-refresh.cjs

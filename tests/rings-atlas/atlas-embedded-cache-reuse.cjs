@@ -41,7 +41,8 @@ const gate=html.slice(Math.max(0,callSite-400),callSite);
 assert(gate.includes('cloudStartupUsedCache &&'),'skip applies only when the startup cache was used');
 assert(gate.includes('!shouldSkipBackgroundCloudRefresh()'),'startup refresh is gated by the embedded predicate');
 const refresh=extractFunction(html,'refreshCloudRowsInBackground');
-assert(refresh.includes('await fetchCloudRuns()'),'background refresh still performs the full fetch when it runs');
+const completeFetch=/\bawait fetchCloudRuns\((?:\{stableOrder: true\})?\)/;
+assert(completeFetch.test(refresh),'background refresh still performs the full fetch when it runs');
 assert(refresh.includes('saveCloudRowsCache'),'background refresh still re-saves the cache when it runs');
 
 // 3. The cache that authorizes the skip is the signed-in user's own:
@@ -59,7 +60,7 @@ const saveCalls=[...html.matchAll(/saveCloudRowsCache\(/g)].map(m=>m.index).filt
 assert(saveCalls.length>=3,'cache is saved from the startup, background-refresh and list-refresh flows');
 for(const i of saveCalls){
   const window=html.slice(Math.max(0,i-700),i);
-  assert(window.includes('fetchCloudRuns()'),'every cache save is fed by fetchCloudRuns: offset '+i);
+  assert(completeFetch.test(window),'every cache save is fed by fetchCloudRuns: offset '+i);
 }
 
 console.log('PASS: embedded Atlas reuses the per-user startup cache; normal refresh, cache ownership and complete-write invariants intact');

@@ -4815,7 +4815,7 @@ const REPO = 'tree-age-map';
 const BRANCH = 'main';
 
 const APP_VERSION = '1.0';
-const APP_BUILD = '2026.12.28.11'; // Increment for each future index.html release.
+const APP_BUILD = '2027.01.01.01'; // Increment for each future index.html release.
 document.getElementById('appVersion').textContent =
   `Version ${APP_VERSION} ｜ Build ${APP_BUILD}`;
 
@@ -8338,6 +8338,12 @@ let cloudRows =
 const cloudActivityCache =
   new Map();
 
+let cloudMapOwner = null;
+let cloudMapRowIds = new Set();
+let cloudRefreshEpoch = 0;
+let cloudRefreshIssued = 0;
+let cloudRefreshAccepted = 0;
+
 let historySortOrder =
   'desc';
 let lastCloudRowsView =
@@ -8556,11 +8562,13 @@ async function loadCloudRowsCache() {
 
 
 async function saveCloudRowsCache(
-  rows
+  rows, refresh = null
 ) {
+  const owner = currentUser?.id;
+  if (refresh && !isCloudRefreshCurrent(refresh)) return;
 
   if (
-    !currentUser ||
+    !owner ||
     !Array.isArray(
       rows
     )
@@ -8571,6 +8579,7 @@ async function saveCloudRowsCache(
   try {
     const db =
       await openDatabase();
+    if (currentUser?.id !== owner || (refresh && !isCloudRefreshCurrent(refresh))) return;
 
     await new Promise(
       (
@@ -8590,7 +8599,7 @@ async function saveCloudRowsCache(
             .put(
               {
                 userId:
-                  currentUser.id,
+                  owner,
 
                 rows,
 
@@ -8675,6 +8684,64 @@ function shouldSkipBackgroundCloudRefresh() {
 
 }
 
+// The two existing full-history refresh paths share an owner and ordering guard.
+function beginCloudRefresh() {
+  return { owner: currentUser?.id, epoch: cloudRefreshEpoch, sequence: ++cloudRefreshIssued };
+}
+
+function isCloudRefreshCurrent(refresh) {
+  return !!refresh.owner && currentUser?.id === refresh.owner &&
+    cloudRefreshEpoch === refresh.epoch && refresh.sequence >= cloudRefreshAccepted;
+}
+
+function acceptCloudRefresh(refresh, rows) {
+  if (!isCloudRefreshCurrent(refresh) || !Array.isArray(rows)) return false;
+  const ids = new Set();
+  for (const row of rows) {
+    if (row?.user_id !== refresh.owner || row.id == null || ids.has(String(row.id))) return false;
+    ids.add(String(row.id));
+  }
+  cloudRefreshAccepted = refresh.sequence;
+  return true;
+}
+
+// Apply new cloud runs only. Existing edits/deletions retain the normal
+// next-launch rebuild path; do not clear the map or overwrite local runs here.
+function applyCloudMapAdditions(rows, owner) {
+  if (!owner || currentUser?.id !== owner || cloudMapOwner !== owner) return false;
+  const byId = new Map(rows.map(row => [String(row.id), row]));
+  if ([...cloudMapRowIds].some(id => !byId.has(id))) return false;
+
+  const candidates = [];
+  for (const [id, row] of byId) {
+    if (cloudMapRowIds.has(id)) continue;
+    const activity = buildActivityFromCloudRow(row);
+    if (activity) {
+      const routeSignature = createActivitySignature({...activity, stravaId: null});
+      const signature = createActivitySignature(activity);
+      candidates.push({activity, routeSignature, signature});
+    }
+  }
+
+  // An import may have registered an activity before its cloud row was fetched.
+  // Preserve the local entry and the existing startup signature policy.
+  const localRoutes = new Set(activities.filter(a => a.source !== 'cloud')
+    .map(a => createActivitySignature({...a, stravaId: null})));
+  let added = false;
+  for (const {activity, routeSignature, signature} of candidates) {
+    cloudRouteSignatures.add(routeSignature);
+    cloudSignatures.add(signature);
+    if (activitySignatures.has(signature) || localRoutes.has(routeSignature)) continue;
+    if (registerActivity(activity)) added = true;
+  }
+  cloudMapRowIds = new Set(byId.keys());
+  if (added) {
+    createYearFilters();
+    renderSelectedData();
+  }
+  return added;
+}
+
 async function refreshCloudRowsInBackground(
   cachedRows
 ) {
@@ -8689,47 +8756,38 @@ async function refreshCloudRowsInBackground(
   cloudBackgroundRefreshStarted =
     true;
 
+  const refresh = beginCloudRefresh();
   try {
-    const freshRows =
-      await fetchCloudRuns();
+    const freshRows = await fetchCloudRuns({stableOrder: true});
+    if (!isCloudRefreshCurrent(refresh)) return;
 
     // Do not replace a previously valid snapshot with an unexpected empty response.
     if (cachedRows.length && !freshRows.length) {
       setStatus('⚠️ 最新データが空のため、前回の記録を維持しています');
       return;
     }
+    if (!acceptCloudRefresh(refresh, freshRows)) return;
+    await saveCloudRowsCache(freshRows, refresh);
+    if (!isCloudRefreshCurrent(refresh)) return;
 
-    await saveCloudRowsCache(
-      freshRows
-    );
-
-    const cachedKey =
-      getCloudRowsSnapshotKey(
-        cachedRows
-      );
-
-    const freshKey =
-      getCloudRowsSnapshotKey(
-        freshRows
-      );
-
-    if (
-      cachedKey ===
-      freshKey
-    ) {
-      setStatus(
-        '✅ 最新データを確認しました'
-      );
+    const freshIds = new Set(freshRows.map(row => String(row.id)));
+    if (cloudRows.some(row => !freshIds.has(String(row.id)))) {
+      setStatus('✅ 最新データを保存しました。次回起動時に反映します');
       return;
     }
+    cloudRows = freshRows;
+    cloudRunCount = freshRows.length;
+    const added = applyCloudMapAdditions(freshRows, refresh.owner);
+    await updateStorageInfo();
+    if (!isCloudRefreshCurrent(refresh)) return;
+    if (!added) renderCloudRowsList();
+    if (rrCalOwner === refresh.owner && rrCalMode === 'calendar') rrCalRender();
 
-    // Keep the current map and counters stable. The refreshed cache is
-    // applied on the next launch; reloading here flashes 0 runs on startup.
-    setStatus(
-      '✅ 最新データを保存しました。次回起動時に反映します'
-    );
-
+    setStatus(added || getCloudRowsSnapshotKey(cachedRows) === getCloudRowsSnapshotKey(freshRows)
+      ? '✅ 最新データを確認しました'
+      : '✅ 最新データを保存しました。次回起動時に反映します');
   } catch(error) {
+    if (!isCloudRefreshCurrent(refresh)) return;
     console.warn(
       'Background cloud refresh error:',
       error
@@ -13313,6 +13371,8 @@ async function loadCloudActivities(
     );
 
 
+    cloudMapOwner = currentUser?.id || null;
+    cloudMapRowIds = new Set(rows.filter(row => row.id != null).map(row => String(row.id)));
     return loaded;
 
   }
@@ -14131,6 +14191,9 @@ document.getElementById('rrRunCalendarMonthSelect').onchange=e=>{rrCalMonth=Numb
 document.getElementById('rrRunCalendarPrev').onclick=()=>{if(rrCalMonth===0){rrCalYear--;rrCalMonth=11}else rrCalMonth--;rrCalDay=null;rrCalRender()};
 document.getElementById('rrRunCalendarNext').onclick=()=>{if(rrCalMonth===11){rrCalYear++;rrCalMonth=0}else rrCalMonth++;rrCalDay=null;rrCalRender()};
 supabaseClient.auth.onAuthStateChange((_event,session)=>{
+ if(!session?.user?.id || (cloudMapOwner && session.user.id!==cloudMapOwner)){
+  cloudRefreshEpoch++; cloudMapOwner=null; cloudMapRowIds.clear();
+ }
  for(const listener of [...rrRingsNowAuthListeners])listener();
  rrRingsNowClear();
  if(!session?.user?.id || (rrCalOwner && session.user.id!==rrCalOwner)){
@@ -14490,6 +14553,7 @@ async function renderCloudRuns({ skipRecent = false } = {}) {
 
   // Discard stale results if a user signs out or switches accounts mid-fetch.
   const requestOwner = currentUser?.id || null;
+  const refresh = beginCloudRefresh();
   const list =
     document.getElementById(
       'cloudRunsList'
@@ -14516,14 +14580,11 @@ async function renderCloudRuns({ skipRecent = false } = {}) {
 
   try {
 
-    const rows =
-      await fetchCloudRuns();
-    if (!requestOwner || currentUser?.id !== requestOwner) return;
+    const rows = await fetchCloudRuns({stableOrder: true});
+    if (!acceptCloudRefresh(refresh, rows)) return;
 
-    await saveCloudRowsCache(
-      rows
-    );
-    if (!requestOwner || currentUser?.id !== requestOwner) return;
+    await saveCloudRowsCache(rows, refresh);
+    if (!isCloudRefreshCurrent(refresh)) return;
 
     cloudRows =
       rows;
@@ -14534,15 +14595,16 @@ async function renderCloudRuns({ skipRecent = false } = {}) {
     cloudRunCount =
       rows.length;
 
-
+    const added = applyCloudMapAdditions(rows, requestOwner);
     await updateStorageInfo();
+    if (!isCloudRefreshCurrent(refresh)) return;
 
-
-    renderCloudRowsList();
+    if (!added) renderCloudRowsList();
     rrCalRender();
 
   }
   catch(error) {
+    if (!isCloudRefreshCurrent(refresh)) return;
 
     console.error(
       error
