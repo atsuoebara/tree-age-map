@@ -23,19 +23,28 @@ const fixture=new Function(`
   const ROUTE_COLOR='#synthetic';
   ${extract('drawRingsLayerStrata')}
   ${extract('drawRoutes')}
-  return {draw(n,enabled=true){
+  return {draw(n,enabled=true,mixed=false){
     drawn.length=0; ringsLayersEnabled=enabled;
     const points=[[35,139],[35.00003,139.00003],[35.00006,139.00006]];
-    drawRoutes(Array.from({length:n},()=>({latlngs:points})));
-    return drawn.map(layer=>layer.style);
+    const runs=Array.from({length:n},()=>({latlngs:points}));
+    if(mixed)runs.push({latlngs:[[35.01,139.01],[35.01003,139.01003],[35.01006,139.01006]]});
+    drawRoutes(runs);
+    return drawn.map(layer=>({...layer.style,points:layer.points}));
   }};
 `)();
 for(const count of [1,2,9]){
   const strokes=fixture.draw(count);
-  assert.equal(strokes.length,1,'one red band for '+count+' distinct runs');
-  assert.equal(strokes[0].color,'#f04b55');
-  assert.equal(strokes[0].weight,1.8);
-  assert.equal(strokes[0].opacity,0.80);
+  assert.equal(strokes.length,2,'one casing and one red band for '+count+' distinct runs');
+  const [casing,red]=strokes;
+  assert.equal(casing.color,'#ffffff');
+  assert.equal(casing.weight,3.4);
+  assert.equal(casing.opacity,0.95);
+  assert.equal(casing.interactive,false);
+  assert.equal(red.color,'#f04b55');
+  assert.equal(red.weight,1.8);
+  assert.equal(red.opacity,0.80);
+  assert.strictEqual(casing.points,red.points,'casing uses exactly the same geometry');
+  assert.equal(casing.smoothFactor,red.smoothFactor);
 }
 for(const [count,bands] of [[10,2],[20,3],[60,7]]){
   const strokes=fixture.draw(count);
@@ -46,9 +55,18 @@ for(const [count,bands] of [[10,2],[20,3],[60,7]]){
     assert.equal(stroke.opacity,0.94,'higher tiers retain original opacity');
   }
 }
+const mixed=fixture.draw(10,true,true);
+assert.equal(mixed.length,4,'low-frequency casing/core plus two earned bands');
+assert.equal(mixed[0].color,'#ffffff');
+assert.equal(mixed[1].color,'#f04b55');
+assert.strictEqual(mixed[0].points,mixed[1].points);
+assert.equal(mixed[2].color,'#f04b55');
+assert.equal(mixed[3].color,'#ff9946');
+assert.equal(mixed[2].weight,1.1);
+assert.equal(mixed[3].weight,1.1);
 const ordinary=fixture.draw(1,false);
 assert.equal(ordinary.length,1);
 assert.equal(ordinary[0].weight,2.5);
 assert.equal(ordinary[0].opacity,0.65);
 assert.equal(fixture.draw(0).length,0);
-console.log('PASS: Rainbow 1/2/9 runs visible, 10/20/60 run growth unchanged, ordinary route and empty selection unchanged');
+console.log('PASS: Rainbow low-frequency white casing uses identical GPS paths, mixed and higher tiers unchanged, ordinary route and empty selection unchanged');
