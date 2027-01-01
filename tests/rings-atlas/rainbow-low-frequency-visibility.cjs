@@ -23,9 +23,9 @@ const fixture=new Function(`
   const ROUTE_COLOR='#synthetic';
   ${extract('drawRingsLayerStrata')}
   ${extract('drawRoutes')}
-  return {draw(n,enabled=true,mixed=false){
+  return {draw(n,enabled=true,mixed=false,invalid=false){
     drawn.length=0; ringsLayersEnabled=enabled;
-    const points=[[35,139],[35.00003,139.00003],[35.00006,139.00006]];
+    const points=invalid?[[NaN,NaN],[NaN,NaN]]:[[35,139],[35.00003,139.00003],[35.00006,139.00006]];
     const runs=Array.from({length:n},()=>({latlngs:points}));
     if(mixed)runs.push({latlngs:[[35.01,139.01],[35.01003,139.01003],[35.01006,139.01006]]});
     drawRoutes(runs);
@@ -64,9 +64,25 @@ assert.equal(mixed[2].color,'#f04b55');
 assert.equal(mixed[3].color,'#ff9946');
 assert.equal(mixed[2].weight,1.1);
 assert.equal(mixed[3].weight,1.1);
-const ordinary=fixture.draw(1,false);
-assert.equal(ordinary.length,1);
-assert.equal(ordinary[0].weight,2.5);
-assert.equal(ordinary[0].opacity,0.65);
+for(const count of [1,10,60]){
+  const ordinary=fixture.draw(count,false);
+  assert.equal(ordinary.length,2,'ordinary mode has only two aggregated layers');
+  const [casing,red]=ordinary;
+  assert.equal(casing.color,'#ffffff');
+  assert.equal(casing.weight,4.6);
+  assert.equal(casing.opacity,0.95);
+  assert.equal(casing.interactive,false);
+  assert.equal(red.color,'#synthetic');
+  assert.equal(red.weight,3.0);
+  assert.equal(red.opacity,0.85);
+  assert.equal(red.interactive,false);
+  assert.strictEqual(casing.points,red.points,'identical combined GPS routes');
+  assert.equal(red.points.length,count);
+}
+const fallback=fixture.draw(1,true,false,true);
+assert.equal(fallback.length,1,'Rainbow fallback is unchanged');
+assert.equal(fallback[0].weight,2.5);
+assert.equal(fallback[0].opacity,0.65);
+assert.equal(fixture.draw(0,false).length,0);
 assert.equal(fixture.draw(0).length,0);
-console.log('PASS: Rainbow low-frequency white casing uses identical GPS paths, mixed and higher tiers unchanged, ordinary route and empty selection unchanged');
+console.log('PASS: ordinary route casing follows identical combined GPS paths; Rainbow low-frequency, growth, fallback and empty selections verified');
