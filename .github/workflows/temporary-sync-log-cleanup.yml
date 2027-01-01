@@ -1,0 +1,84 @@
+name: Temporary sync log cleanup (owner only)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'plan = read only; apply = delete only reviewed log archives'
+        type: choice
+        required: true
+        default: plan
+        options: [plan, apply]
+      workflow:
+        description: 'One allowlisted synchronization workflow'
+        type: choice
+        required: true
+        options: [rings-today-sync.yml, rings-territory-sync.yml, rings-territory-world-sync.yml, ranking-explore-sync.yml]
+      batch:
+        description: 'Batch number (1-10, maximum 100 runs)'
+        type: number
+        required: true
+        default: 1
+      digest:
+        description: 'Reviewed plan SHA-256 (required only for apply)'
+        type: string
+        required: false
+  pull_request:
+    paths:
+      - '.github/workflows/temporary-sync-log-cleanup.yml'
+      - 'scripts/temporary-sync-log-cleanup.mjs'
+      - 'scripts/test-temporary-sync-log-cleanup.mjs'
+permissions: {}
+concurrency:
+  group: temporary-sync-log-cleanup
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test scripts/test-temporary-sync-log-cleanup.mjs
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'atsuoebara/tree-age-map' && github.actor == 'atsuoebara' && github.triggering_actor == 'atsuoebara' && inputs.mode == 'plan'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test scripts/test-temporary-sync-log-cleanup.mjs
+      - name: Read-only inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLEANUP_MODE: plan
+          CLEANUP_WORKFLOW: ${{ inputs.workflow }}
+          CLEANUP_BATCH: ${{ inputs.batch }}
+        run: node scripts/temporary-sync-log-cleanup.mjs
+  apply:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'atsuoebara/tree-age-map' && github.actor == 'atsuoebara' && github.triggering_actor == 'atsuoebara' && inputs.mode == 'apply'
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test scripts/test-temporary-sync-log-cleanup.mjs
+      - name: Delete verified legacy log archives only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLEANUP_MODE: apply
+          CLEANUP_WORKFLOW: ${{ inputs.workflow }}
+          CLEANUP_BATCH: ${{ inputs.batch }}
+          CLEANUP_DIGEST: ${{ inputs.digest }}
+        run: node scripts/temporary-sync-log-cleanup.mjs
