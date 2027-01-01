@@ -40,6 +40,8 @@ jobs:
         run: node tests/rings-atlas/atlas-embedded-cache-reuse.cjs
       - name: Verify map and filters stay accessible
         run: node tests/rings-atlas/atlas-map-visibility-contract.cjs
+      - name: Verify low-frequency Rainbow route visibility and unchanged growth
+        run: node tests/rings-atlas/rainbow-low-frequency-visibility.cjs
       - name: Verify Leaflet resize contract
         run: node tests/rings-atlas/atlas-leaflet-layout-contract.cjs
       - name: Exercise Atlas view lifecycle
