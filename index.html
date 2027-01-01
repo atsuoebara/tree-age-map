@@ -4815,7 +4815,7 @@ const REPO = 'tree-age-map';
 const BRANCH = 'main';
 
 const APP_VERSION = '1.0';
-const APP_BUILD = '2027.01.01.02'; // Increment for each future index.html release.
+const APP_BUILD = '2027.01.01.03'; // Increment for each future index.html release.
 document.getElementById('appVersion').textContent =
   `Version ${APP_VERSION} ｜ Build ${APP_BUILD}`;
 
@@ -18236,6 +18236,12 @@ function drawRingsLayerStrata(routes) {
     }
   }
   if(lowFrequencyRed.length){
+    // White casing behind the same low-frequency GPS geometry improves contrast
+    // against red/orange roads without modifying the earned Rainbow bands.
+    routeGroup.addLayer(L.polyline(lowFrequencyRed,{
+      color:'#ffffff',weight:3.4,opacity:0.95,
+      lineCap:'round',lineJoin:'round',smoothFactor:1,interactive:false
+    }));
     routeGroup.addLayer(L.polyline(lowFrequencyRed,{
       color:colors[0],weight:1.8,opacity:0.80,
       lineCap:'round',lineJoin:'round',smoothFactor:1,interactive:false
